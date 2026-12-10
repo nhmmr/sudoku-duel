@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sudoku-duel</title>
+<meta name="description" content="Udfordr dine venner på præcis det samme Sudoku-bræt. Hurtigste tid vinder.">
+<meta name="theme-color" content="#15181d">
+<meta name="claude:search" content="En Sudoku-app hvor venner udfordrer hinanden på præcis det samme bræt og sammenligner tider. Man vælger sværhedsgrad, inviterer en eller flere venner, spiller når det passer, og ser placeringer, rangliste, statistik, streaks og badges. Ligner et avisopslag med Sudoku-gitter, blyantsnoter og en tusch-gul markering.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly rivalry, crisp like a puzzle page
+   IDEA: the newspaper puzzle page you fold and race a friend on
+   PICTURE: the 9x9 grid itself, large, with a highlighter-yellow selection
+   COLOUR and TYPE: white paper, ink, cobalt pen for your digits, highlighter yellow; Archivo + Inter
+   LAYOUT: one phone-width column, bottom tab bar, board fills the play screen */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1318);--ink:light-dark(#15181d,#eef1f5);--mute:light-dark(#5d6472,#9aa3b2);--line:light-dark(#d5d9e0,#2a313b);--soft:light-dark(#f1f3f7,#181e26);--pen:light-dark(#2a4bd7,#8aa0ff);--hi:light-dark(#ffe14d,#5c4d00);--hiink:light-dark(#15181d,#fff6c2);--peer:light-dark(#eaf0ff,#1b2540);--ok:light-dark(#137a3e,#6fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:28px;font-weight:800}h3{font-size:18px;font-weight:600}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,.cell:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+input{min-height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-size:16px}
+.app{max-width:560px;margin:0 auto;padding:0 16px 96px}
+.muted{color:var(--mute)}.small{font-size:14px}
+.card{border:1.5px solid var(--line);border-radius:18px;padding:18px;margin:16px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg button{padding:0 6px;font-size:15px}.seg button[aria-pressed=true]{background:var(--pen);border-color:var(--pen);color:#fff;font-weight:600}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--soft)}
+.t{font-variant-numeric:tabular-nums;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
+#toast.on{opacity:1}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;padding:16px 0 6px;gap:10px}
+.logo{font:800 22px/1 Archivo,sans-serif;display:flex;align-items:center;gap:8px}
+.logo i{display:grid;grid-template-columns:repeat(3,7px);gap:2px}.logo i b{width:7px;height:7px;background:var(--ink);border-radius:1px}.logo i b:nth-child(5){background:var(--hi)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav.tabs button{border:0;font-size:14px;font-weight:500;color:var(--mute);background:none}
+nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px 0 var(--hi)}
+</style>
+<div class="app">
+<header class="top"><div class="logo"><i><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>Sudoku-duel</div><span id="who" class="muted small"></span></header>
+
+<section id="v-load"><p class="muted">Forbinder …</p></section>
+
+<section id="v-login" hidden>
+<div class="card"><h2>Log ind</h2><p>Skriv din e-mail, så sender vi dig et login-link. Ingen adgangskode.</p>
+<form id="loginform" class="row"><input type="email" id="email" required autocomplete="email" placeholder="din@email.dk" style="flex:1"><button class="pri" id="loginbtn">Send link</button></form>
+<p id="loginerr" class="muted small"></p></div>
+</section>
+
+<section id="v-onboard" hidden>
+<div class="card"><h2>Hvad skal du hedde?</h2><p class="muted">Navnet dine venner ser på ranglisten.</p>
+<form id="nickform" class="row"><input id="nick" maxlength="20" required placeholder="Kaldenavn" style="flex:1"><button class="pri">Kom i gang</button></form></div>
+</section>
+
+<style>
+.list{display:grid;gap:8px;margin:8px 0 0}
+.duel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;text-align:left;padding:12px 14px;height:auto;width:100%;border-radius:14px}
+.duel .who{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duel .st{font-size:14px;color:var(--mute)}
+.duel.turn{border-color:var(--pen);border-width:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;border-radius:99px;padding:0 14px}.chip[aria-pressed=true]{background:var(--hi);color:var(--hiink);border-color:var(--hi);font-weight:600}
+</style>
+<section id="v-home" hidden>
+<div class="card" style="border-width:2px;border-color:var(--ink)">
+<h2>Ny udfordring</h2>
+<p class="muted small" style="margin:6px 0 12px">Alle får præcis samme bræt og spiller, når det passer dem. Hurtigste tid vinder.</p>
+<div class="seg" id="newdiff"></div>
+<h3 style="margin:16px 0 8px">Udfordr</h3>
+<div class="chips" id="pick"></div>
+<button class="pri" id="startbtn" style="width:100%;margin-top:16px">Start</button>
+</div>
+<form id="joinform" class="row"><input id="joincode" placeholder="Har du en duel-kode?" autocapitalize="off" style="flex:1"><button>Deltag</button></form>
+<div id="duels"></div>
+</section>
+
+<style>
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 10px}
+.timer{font:800 26px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));aspect-ratio:1;border:3px solid var(--ink);border-radius:6px;overflow:hidden;user-select:none;position:relative;background:var(--bg)}
+.cell{border:0;border-radius:0;min-height:0;padding:0;background:var(--bg);border-right:1px solid var(--line);border-bottom:1px solid var(--line);font:600 clamp(18px,6.4vw,32px)/1 Archivo,sans-serif;display:grid;place-items:center;position:relative}
+.cell:nth-child(9n){border-right:0}.cell:nth-child(n+73){border-bottom:0}
+.cell:nth-child(9n+3),.cell:nth-child(9n+6){border-right:2px solid var(--ink)}
+.cell:nth-child(n+19):nth-child(-n+27),.cell:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--ink)}
+.cell.g{font-weight:800}.cell.u{color:var(--pen)}
+.cell.p{background:var(--peer)}.cell.same{background:var(--hi);color:var(--hiink)}.cell.sel{background:var(--hi);color:var(--hiink);box-shadow:inset 0 0 0 3px var(--ink)}
+.notes{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);font:500 clamp(8px,2.2vw,12px)/1 Inter,sans-serif;color:var(--mute)}
+.notes span{display:grid;place-items:center}
+.paused{position:absolute;inset:0;background:var(--bg);display:grid;place-items:center;z-index:2;text-align:center}
+.pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin-top:12px}
+.pad button{padding:0;min-height:54px;font:800 24px Archivo,sans-serif;border-radius:10px}
+.pad button:disabled{opacity:.25}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.tools button{padding:0 4px;font-size:15px}
+#notebtn[aria-pressed=true]{background:var(--pen);color:#fff;border-color:var(--pen);font-weight:600}
+</style>
+<section id="v-play" hidden>
+<div class="bar"><button id="backbtn" aria-label="Tilbage">← Tilbage</button><span id="playinfo" class="tag"></span><span class="timer" id="timer">0:00</span></div>
+<div class="board" id="board"></div>
+<div class="pad" id="pad"></div>
+<div class="tools"><button id="notebtn" aria-pressed="false">Noter</button><button id="erasebtn">Visk ud</button><button id="undobtn">Fortryd</button><button id="pausebtn">Pause</button></div>
+</section>
+
+<style>
+.podium{display:grid;gap:8px;margin:14px 0}
+.place{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--soft)}
+.place.first{background:var(--hi);color:var(--hiink)}
+.place b.n{font:800 22px Archivo,sans-serif}
+</style>
+<section id="v-duel" hidden>
+<div class="bar"><button id="duelback">← Tilbage</button><span id="dinfo" class="tag"></span></div>
+<h2 id="dtitle"></h2>
+<div class="podium" id="podium"></div>
+<div class="row" id="dact"></div>
+<div class="card"><h3>Inviter flere</h3><p class="small muted" style="margin:6px 0 10px">Send linket til dem, du vil udfordre. De logger ind med deres e-mail og lander direkte i duellen. Koden virker også i feltet "Har du en duel-kode?".</p>
+<div class="row"><code id="dcode" class="timer" style="font-size:22px"></code><button id="copycode" class="pri">Kopiér link</button><button id="sharebtn" hidden>Del …</button></div></div>
+</section>
+
+<style>
+.code{font:800 34px/1 Archivo,sans-serif;letter-spacing:.08em}
+.fr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+</style>
+<section id="v-friends" hidden>
+<h2 style="margin-top:10px">Venner</h2>
+<div class="card"><p class="muted small" style="margin:0 0 8px">Din vennekode</p><div class="row" style="justify-content:space-between"><span class="code" id="mycode"></span><button id="copymy">Kopiér</button></div></div>
+<form id="addform" class="row"><input id="addcode" placeholder="Vens kode, fx K7Q2PM" autocapitalize="characters" maxlength="6" style="flex:1"><button class="pri">Tilføj</button></form>
+<div id="flist" style="margin-top:12px"></div>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.r,th.r{text-align:right}
+tr.me td{font-weight:700}
+</style>
+<section id="v-rank" hidden>
+<h2 style="margin-top:10px">Rangliste</h2>
+<p class="muted small">Dig og dem du har spillet dueller med, ud fra de seneste 60 dueller. En sejr kræver mindst to færdige spillere.</p>
+<div class="seg" id="rankdiff"></div>
+<table><thead><tr><th>#</th><th>Spiller</th><th class="r">Sejre</th><th class="r">Løst</th><th class="r">Bedste</th></tr></thead><tbody id="ranktb"></tbody></table>
+</section>
+
+<style>
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.big div{background:var(--soft);border-radius:14px;padding:14px}
+.big b{display:block;font:800 clamp(26px,8vw,36px)/1 Archivo,sans-serif}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.badge{border:1.5px dashed var(--line);border-radius:14px;padding:12px;opacity:.55}
+.badge.got{border:2px solid var(--ink);opacity:1;background:var(--hi);color:var(--hiink)}
+.badge svg{width:30px;height:30px;display:block;margin-bottom:6px}
+</style>
+<section id="v-me" hidden>
+<h2 style="margin-top:10px" id="mename"></h2>
+<div class="big"><div><b id="streak">0</b><span class="small">dage i træk</span></div><div><b id="solved">0</b><span class="small">løste</span></div><div><b id="wins">0</b><span class="small">sejre</span></div></div>
+<h3>Statistik</h3>
+<table><thead><tr><th>Niveau</th><th class="r">Løst</th><th class="r">Bedste</th><th class="r">Snit</th></tr></thead><tbody id="stattb"></tbody></table>
+<h3 style="margin-top:22px">Badges</h3>
+<div class="badges" id="badges"></div>
+<form id="renform" class="row" style="margin-top:22px"><input id="rename" maxlength="20" placeholder="Nyt kaldenavn" style="flex:1"><button>Skift navn</button></form>
+<p class="small muted" style="margin-top:22px"><span id="myemail"></span> · <button id="logout" style="min-height:36px">Log ud</button></p>
+</section>
+</div>
+
+<nav class="tabs" id="tabs" hidden><button data-v="home">Spil</button><button data-v="friends">Venner</button><button data-v="rank">Rangliste</button><button data-v="me">Mig</button></nav>
+<div id="toast" role="status"></div>
+<script>
+{
+const DIFFS=[['let','Let'],['mellem','Mellem'],['svaer','Svær'],['ekspert','Ekspert']];
+const DN=Object.fromEntries(DIFFS);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=ms=>{if(ms==null)return'–';const s=Math.floor(ms/1000);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
+const today=(t=new Date())=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+const rid=(n,a='abcdefghijkmnpqrstuvwxyz23456789')=>{let s='';const r=crypto.getRandomValues(new Uint8Array(n));for(const v of r)s+=a[v%a.length];return s};
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)};
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('Kopieret')}catch(e){toast('Kunne ikke kopiere – koden er '+t)}};
+
+let sb,me,myEmail='',meDoc=null,nicks={},duels={},myRes={},duelRes={},view='load',newDiff='let',rankDiff='let',picked=new Set(),curDuel=null,g=null;
+
+const VIEWS=['load','login','onboard','home','play','duel','friends','rank','me'];
+function show(v){view=v;for(const x of VIEWS)$('v-'+x).hidden=x!==v;$('tabs').hidden=!['home','friends','rank','me'].includes(v);
+for(const b of $('tabs').children)b.toggleAttribute('aria-current',false),b.dataset.v===v&&b.setAttribute('aria-current','page');
+if(v!=='play'&&v!=='duel'&&location.search)setHash('');
+render();window.scrollTo(0,0)}
+$('tabs').onclick=e=>{const v=e.target.dataset?.v;if(v)show(v)};
+
+const setHash=h=>{try{history.replaceState(null,'',location.pathname+(h?'?d='+h.replace('duel-',''):''))}catch(e){}};
+const link=id=>location.origin+location.pathname+'?d='+id;
+const err=e=>e?.message||String(e);
+const ok=r=>{if(r.error)throw r.error;return r.data};
+const name=id=>id===me?'Dig':(nicks[id]||'…');
+let nickQ=new Set(),nickT=null;
+function loadNick(id){if(!id||id===me||nicks[id]!==undefined)return;nicks[id]='';nickQ.add(id);clearTimeout(nickT);nickT=setTimeout(async()=>{const ids=[...nickQ];nickQ.clear();
+  try{const rows=ok(await sb.from('players').select('id,nick').in('id',ids));ids.forEach(i=>nicks[i]='Spiller');rows.forEach(r=>nicks[r.id]=r.nick)}catch(e){ids.forEach(i=>nicks[i]='Spiller')}render()},50)}
+const friends=()=>meDoc?.friends||[];
+
+let q=Promise.resolve();
+const saveMe=fn=>{q=q.then(async()=>{const p=fn(meDoc);meDoc={...meDoc,...p};render();ok(await sb.from('players').update(p).eq('id',me))}).catch(e=>toast('Kunne ikke gemme: '+err(e)))};
+
+// ---------- Sudoku engine ----------
+const R=[],C=[],B=[];for(let i=0;i<81;i++){R[i]=i/9|0;C[i]=i%9;B[i]=(R[i]/3|0)*3+(C[i]/3|0)}
+const PEERS=[...Array(81)].map((_,i)=>[...Array(81).keys()].filter(j=>j!==i&&(R[j]===R[i]||C[j]===C[i]||B[j]===B[i])));
+const pop=m=>{let k=0;while(m){m&=m-1;k++}return k};
+function search(gr,limit,rand){const r=Array(9).fill(0),c=Array(9).fill(0),b=Array(9).fill(0);
+for(let i=0;i<81;i++)if(gr[i]){const m=1<<gr[i];r[R[i]]|=m;c[C[i]]|=m;b[B[i]]|=m}
+let n=0,out=null;const rec=()=>{let best=-1,bm=0,bc=10;
+for(let i=0;i<81;i++)if(!gr[i]){const m=~(r[R[i]]|c[C[i]]|b[B[i]])&0x3FE,k=pop(m);if(k<bc){bc=k;best=i;bm=m;if(!k)return}}
+if(best<0){n++;if(!out)out=gr.slice();return}
+const ds=[];for(let d=1;d<=9;d++)if(bm&(1<<d))ds.push(d);if(rand)ds.sort(()=>Math.random()-.5);
+for(const d of ds){const m=1<<d;gr[best]=d;r[R[best]]|=m;c[C[best]]|=m;b[B[best]]|=m;rec();gr[best]=0;r[R[best]]&=~m;c[C[best]]&=~m;b[B[best]]&=~m;if(n>=limit)return}};
+rec();return{n,out}}
+const TARGET={let:38,mellem:32,svaer:27,ekspert:24};
+function gen1(diff){const sol=search(Array(81).fill(0),1,true).out,p=sol.slice();let clues=81;
+for(const i of [...Array(41).keys()].sort(()=>Math.random()-.5)){if(clues<=TARGET[diff])break;const j=80-i,a=p[i],bb=p[j];p[i]=0;p[j]=0;
+if(search(p.slice(),2).n!==1){p[i]=a;p[j]=bb}else clues-=i===j?1:2}
+for(const i of [...Array(81).keys()].sort(()=>Math.random()-.5)){if(clues<=TARGET[diff])break;if(!p[i])continue;const a=p[i];p[i]=0;if(search(p.slice(),2).n!==1)p[i]=a;else clues--}
+return{puzzle:p.join(''),solution:sol.join(''),clues}}
+function generate(diff){let best=null;for(let t=0;t<8;t++){const x=gen1(diff);if(!best||x.clues<best.clues)best=x;if(best.clues<=TARGET[diff])break}return best}
+
+// ---------- duels ----------
+const fromRow=r=>({puzzle:r.puzzle,solution:r.solution,diff:r.diff,by:r.created_by,at:r.created_at,members:r.members});
+async function newDuel(diff,members){
+  toast('Laver bræt …');await new Promise(r=>setTimeout(r,30));
+  const {puzzle,solution}=generate(diff),id=rid(8);
+  const d={puzzle,solution,diff,by:me,at:Date.now(),members:[...new Set(members)]};
+  try{ok(await sb.from('duels').insert({id,puzzle,solution,diff,created_by:me,created_at:d.at,members:d.members}));duels[id]=d;duelRes[id]={};openPlay(id)}catch(e){toast('Kunne ikke oprette duel: '+err(e))}
+}
+async function getDuel(id){if(duels[id])return duels[id];const r=ok(await sb.from('duels').select('*').eq('id',id).maybeSingle());return r?fromRow(r):null}
+async function join(id){
+  id=String(id||'').trim().toLowerCase().replace(/^.*[?&]d=/,'').slice(0,8);if(!/^[a-z0-9]{8}$/.test(id)){toast('Ugyldig kode');return}
+  let d;try{d=await getDuel(id)}catch(e){toast('Kunne ikke hente duel');return}
+  if(!d){toast('Duellen findes ikke');return}
+  if(!d.members.includes(me)){try{ok(await sb.rpc('join_duel',{duel_id:id}));d={...d,members:[...d.members,me]};duels[id]=d}catch(e){toast('Kunne ikke deltage: '+err(e));return}}
+  befriend(d.by);d.members.forEach(loadNick);
+  myRes[id]?openDuel(id):openPlay(id);
+}
+function befriend(id){if(!id||id===me||friends().includes(id))return;loadNick(id);
+  saveMe(m=>({friends:[...new Set([...(m?.friends||[]),id])],removed:(m?.removed||[]).filter(x=>x!==id)}));
+  sb.from('links').upsert({from_id:me,to_id:id},{onConflict:'from_id,to_id',ignoreDuplicates:true}).then(()=>{})}
+function unfriend(id){saveMe(m=>({friends:(m?.friends||[]).filter(x=>x!==id),removed:[...new Set([...(m?.removed||[]),id])]}));sb.from('links').delete().eq('from_id',me).eq('to_id',id).then(()=>{})}
+
+// ---------- play ----------
+async function openPlay(id){
+  const d=await getDuel(id).catch(()=>null);if(!d){toast('Duellen findes ikke');return}
+  curDuel=id;setHash('duel-'+id);
+  const s=ls.get('sd-'+id);
+  g={id,d,given:[...d.puzzle].map(Number),sol:d.solution,vals:s?.vals||[...d.puzzle].map(Number),notes:s?.notes||Array(81).fill(0),hist:s?.hist||[],elapsed:s?.elapsed||0,sel:s?.sel??d.puzzle.indexOf('0'),noteMode:false,paused:false,done:!!myRes[id]};
+  if(g.done){openDuel(id);return}
+  show('play');
+}
+const saveG=()=>g&&ls.set('sd-'+g.id,{vals:g.vals,notes:g.notes,hist:g.hist.slice(-200),elapsed:g.elapsed,sel:g.sel});
+function drawBoard(){if(!g)return;const sv=g.vals[g.sel],cnt=Array(10).fill(0);g.vals.forEach(v=>cnt[v]++);
+  $('board').innerHTML=g.vals.map((v,i)=>{const cls=['cell',g.given[i]?'g':'u'];
+    if(i===g.sel)cls.push('sel');else if(sv&&v===sv)cls.push('same');else if(g.sel>=0&&(R[i]===R[g.sel]||C[i]===C[g.sel]||B[i]===B[g.sel]))cls.push('p');
+    const inner=v?v:(g.notes[i]?'<span class="notes">'+[1,2,3,4,5,6,7,8,9].map(d=>'<span>'+(g.notes[i]&(1<<d)?d:'')+'</span>').join('')+'</span>':'');
+    return`<button class="${cls.join(' ')}" data-i="${i}" aria-label="Række ${R[i]+1}, kolonne ${C[i]+1}${v?', '+v:''}">${inner}</button>`}).join('')+(g.paused?'<div class="paused"><div><h3>Pause</h3><p class="muted">Tiden står stille.</p><button class="pri" id="resume">Fortsæt</button></div></div>':'');
+  $('pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}" ${cnt[d]>=9&&!g.noteMode?'disabled':''} aria-label="${d}">${d}</button>`).join('');
+  $('notebtn').setAttribute('aria-pressed',g.noteMode);$('pausebtn').textContent=g.paused?'Fortsæt':'Pause';
+  $('playinfo').textContent=DN[g.d.diff]+(g.d.members.length>1?' · '+g.d.members.length+' spillere':' · solo');
+  $('timer').textContent=fmt(g.elapsed);
+  const r=$('resume');if(r)r.onclick=()=>{g.paused=false;drawBoard()}}
+function change(list){g.hist.push(list.map(i=>({i,v:g.vals[i],n:g.notes[i]})))}
+function input(d){if(!g||g.done||g.paused||g.sel<0||g.given[g.sel])return;const i=g.sel;
+  if(g.noteMode){if(g.vals[i])return;change([i]);g.notes[i]^=1<<d}
+  else{if(g.vals[i]===d)return;const ps=PEERS[i].filter(p=>!g.vals[p]&&g.notes[p]&(1<<d));change([i,...ps]);g.vals[i]=d;g.notes[i]=0;ps.forEach(p=>g.notes[p]&=~(1<<d))}
+  saveG();drawBoard();check()}
+function erase(){if(!g||g.done||g.paused)return;const i=g.sel;if(i<0||g.given[i]||(!g.vals[i]&&!g.notes[i]))return;change([i]);g.vals[i]=0;g.notes[i]=0;saveG();drawBoard()}
+function undo(){if(!g||g.done||g.paused)return;const h=g.hist.pop();if(!h)return;for(const c of h.slice().reverse()){g.vals[c.i]=c.v;g.notes[c.i]=c.n}g.sel=h[0].i;saveG();drawBoard()}
+async function check(){if(g.vals.includes(0))return;
+  if(g.vals.join('')!==g.sol){toast('Brættet er fyldt, men der er en fejl et sted');return}
+  g.done=true;const ms=Math.round(g.elapsed),id=g.id,d=g.d;
+  const r={duel:id,uid:me,ms,diff:d.diff,at:Date.now(),day:today(),size:d.members.length};
+  myRes[id]=r;(duelRes[id]=duelRes[id]||{})[me]=ms;
+  try{ok(await sb.from('results').insert({duel:id,uid:me,ms,diff:d.diff,created_at:r.at,day:r.day,size:r.size}))}catch(e){toast('Tiden kunne ikke gemmes: '+err(e))}
+  ls.set('sd-'+id,null);openDuel(id)}
+$('board').onclick=e=>{const c=e.target.closest('.cell');if(c&&g&&!g.paused){g.sel=+c.dataset.i;drawBoard()}};
+$('pad').onclick=e=>{const b=e.target.closest('button');if(b)input(+b.dataset.d)};
+$('notebtn').onclick=()=>{g.noteMode=!g.noteMode;drawBoard()};
+$('erasebtn').onclick=erase;$('undobtn').onclick=undo;
+$('pausebtn').onclick=()=>{g.paused=!g.paused;drawBoard()};
+$('backbtn').onclick=()=>{saveG();show('home')};
+document.addEventListener('keydown',e=>{if(view!=='play'||!g||e.target.tagName==='INPUT')return;const k=e.key;
+  if(/^[1-9]$/.test(k))input(+k);else if(k==='Backspace'||k==='Delete'||k==='0')erase();
+  else if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='z')undo();else if(k==='n'||k==='N'){g.noteMode=!g.noteMode;drawBoard()}
+  else if(k.startsWith('Arrow')){const s=Math.max(0,g.sel),r=R[s],c=C[s];const m={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[k];g.sel=((r+m[0]+9)%9)*9+(c+m[1]+9)%9;drawBoard()}else return;e.preventDefault()});
+let last=performance.now(),tick=0;
+setInterval(()=>{const n=performance.now(),dt=n-last;last=n;if(view==='play'&&g&&!g.done&&!g.paused&&!document.hidden){g.elapsed+=dt;$('timer').textContent=fmt(g.elapsed);if(++tick%8===0)saveG()}},250);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&g&&view==='play'&&!g.done){g.paused=true;saveG();drawBoard()}});
+
+// ---------- duel view ----------
+function standings(id){const d=duels[id],res=duelRes[id]||{};const done=Object.entries(res).sort((a,b)=>a[1]-b[1]);
+  const pending=(d?.members||[]).filter(m=>res[m]==null);return{done,pending}}
+async function openDuel(id){curDuel=id;setHash('duel-'+id);
+  if(!duels[id]){const d=await getDuel(id).catch(()=>null);if(d)duels[id]=d}
+  try{const rows=ok(await sb.from('results').select('uid,ms').eq('duel',id));const m=duelRes[id]=duelRes[id]||{};rows.forEach(r=>m[r.uid]=r.ms)}catch(e){}
+  (duels[id]?.members||[]).forEach(loadNick);show('duel')}
+function drawDuel(){const id=curDuel,d=duels[id];if(!d)return;const{done,pending}=standings(id);
+  $('dinfo').textContent=DN[d.diff]+' · '+new Date(d.at).toLocaleDateString('da-DK',{day:'numeric',month:'short'});
+  const mine=done.findIndex(x=>x[0]===me);
+  $('dtitle').textContent=mine<0?'Du har ikke spillet endnu':pending.length?'Du ligger nr. '+(mine+1)+' indtil videre':mine===0&&done.length>1?'Du vandt!':done.length>1?'Du blev nr. '+(mine+1):'Løst på '+fmt(done[0]?.[1]);
+  $('podium').innerHTML=done.map(([u,ms],k)=>`<div class="place${k===0&&done.length>1?' first':''}"><b class="n">${k+1}</b><span>${esc(name(u))}</span><span class="t">${fmt(ms)}</span></div>`).join('')+pending.map(u=>`<div class="place"><b class="n muted">–</b><span>${esc(name(u))}</span><span class="muted small">spiller endnu ikke færdig</span></div>`).join('');
+  $('dact').innerHTML=(mine<0?'<button class="pri" id="dplay">Spil nu</button>':'')+'<button id="drev">Revanche</button>';
+  const p=$('dplay');if(p)p.onclick=()=>openPlay(id);
+  $('drev').onclick=()=>newDuel(d.diff,d.members);
+  $('dcode').textContent=id}
+$('duelback').onclick=()=>show('home');$('copycode').onclick=()=>copy(link(curDuel));
+if(navigator.share){$('sharebtn').hidden=false;$('sharebtn').onclick=()=>navigator.share({title:'Sudoku-duel',text:'Kan du slå min tid? '+DN[duels[curDuel]?.diff||'let']+' Sudoku',url:link(curDuel)}).catch(()=>{})}
+
+// ---------- home ----------
+function segs(el,val,set){el.innerHTML=DIFFS.map(([k,l])=>`<button data-k="${k}" aria-pressed="${k===val}">${l}</button>`).join('');el.onclick=e=>{const k=e.target.dataset?.k;if(k){set(k);render()}}}
+function drawHome(){segs($('newdiff'),newDiff,k=>newDiff=k);
+  const fr=friends();for(const x of [...picked])if(!fr.includes(x))picked.delete(x);
+  $('pick').innerHTML=fr.length?fr.map(f=>`<button class="chip" data-f="${esc(f)}" aria-pressed="${picked.has(f)}">${esc(name(f))}</button>`).join(''):'<span class="muted small">Ingen venner endnu. Tilføj dem under Venner, eller start og del koden bagefter.</span>';
+  $('startbtn').textContent=picked.size?'Udfordr '+picked.size+(picked.size>1?' venner':' ven'):'Start (del koden bagefter)';
+  const list=Object.entries(duels).sort((a,b)=>b[1].at-a[1].at),turn=[],wait=[],fin=[];
+  for(const [id,d] of list){const r=duelRes[id]||{};const mineDone=myRes[id]||r[me]!=null;const all=d.members.every(m=>r[m]!=null);(mineDone?(all?fin:wait):turn).push([id,d])}
+  const row=([id,d],t)=>{const r=duelRes[id]||{},others=d.members.filter(m=>m!==me);const ppl=others.length?others.map(name).join(', '):'Solo';
+    let st;if(t==='turn'){const s=ls.get('sd-'+id);st=s?'I gang · '+fmt(s.elapsed):'Ny · '+(Object.keys(r).length)+' af '+d.members.length+' færdige'}
+    else{const o=Object.entries(r).sort((a,b)=>a[1]-b[1]),k=o.findIndex(x=>x[0]===me);st='Din tid '+fmt(r[me]??myRes[id]?.ms)+(o.length>1?' · nr. '+(k+1)+' af '+o.length:'')+(t==='wait'?' · venter på '+(d.members.length-o.length):'')}
+    return`<button class="duel${t==='turn'?' turn':''}" data-id="${esc(id)}" data-t="${t}"><span class="who">${esc(ppl)}</span><span class="tag">${DN[d.diff]}</span><span class="st">${esc(st)}</span></button>`};
+  const sec=(h,a,t,n=99)=>a.length?`<h3 style="margin:22px 0 4px">${h}</h3><div class="list">${a.slice(0,n).map(x=>row(x,t)).join('')}</div>`:'';
+  $('duels').innerHTML=(list.length?'':'<p class="muted" style="margin-top:22px">Ingen dueller endnu. Start en ovenfor.</p>')+sec('Din tur',turn,'turn')+sec('Venter på andre',wait,'wait')+sec('Afsluttet',fin,'fin',15);
+  list.forEach(([,d])=>d.members.forEach(loadNick))}
+$('pick').onclick=e=>{const f=e.target.closest('.chip')?.dataset.f;if(f){picked.has(f)?picked.delete(f):picked.add(f);render()}};
+$('startbtn').onclick=()=>newDuel(newDiff,[me,...picked]);
+$('duels').onclick=e=>{const b=e.target.closest('.duel');if(b)b.dataset.t==='turn'?openPlay(b.dataset.id):openDuel(b.dataset.id)};
+$('joinform').onsubmit=e=>{e.preventDefault();join($('joincode').value);$('joincode').value=''};
+
+// ---------- friends ----------
+function drawFriends(){$('mycode').textContent=meDoc?.code||'';
+  const st={};for(const [id,res] of Object.entries(duelRes)){const o=Object.entries(res).sort((a,b)=>a[1]-b[1]);if(res[me]==null)continue;for(const [u,ms] of o){if(u===me)continue;const x=st[u]=st[u]||{w:0,l:0};res[me]<ms?x.w++:x.l++}}
+  const fr=friends();$('flist').innerHTML=fr.length?fr.map(f=>{const x=st[f];return`<div class="fr"><div><b>${esc(name(f))}</b><div class="small muted">${x?'Indbyrdes: '+x.w+'–'+x.l+' til dig':'Ingen fælles dueller endnu'}</div></div><div class="row"><button data-ch="${esc(f)}">Udfordr</button><button data-rm="${esc(f)}" aria-label="Fjern ven">Fjern</button></div></div>`}).join(''):'<p class="muted">Del din kode med en ven, eller tilføj deres. Når I har tilføjet hinanden én vej, bliver I venner begge veje.</p>';
+  fr.forEach(loadNick)}
+$('copymy').onclick=()=>copy(meDoc?.code||'');
+$('flist').onclick=e=>{const c=e.target.dataset?.ch,r=e.target.dataset?.rm;if(c){picked=new Set([c]);show('home')}if(r)unfriend(r)};
+$('addform').onsubmit=async e=>{e.preventDefault();const c=$('addcode').value.trim().toUpperCase();if(!c)return;
+  if(c===meDoc?.code){toast('Det er din egen kode');return}
+  try{const r=ok(await sb.from('players').select('id,nick').eq('code',c).maybeSingle());if(!r){toast('Ingen spiller med den kode');return}
+  nicks[r.id]=r.nick;befriend(r.id);$('addcode').value='';toast(r.nick+' er tilføjet')}catch(e2){toast('Kunne ikke søge: '+err(e2))}};
+
+// ---------- rank ----------
+function drawRank(){segs($('rankdiff'),rankDiff,k=>rankDiff=k);const P={};const p=u=>P[u]=P[u]||{w:0,n:0,best:null};p(me);
+  for(const [id,res] of Object.entries(duelRes)){const d=duels[id];if(!d)continue;const o=Object.entries(res).sort((a,b)=>a[1]-b[1]);
+    for(const [u,ms] of o){const x=p(u);x.n++;if(d.diff===rankDiff&&(x.best==null||ms<x.best))x.best=ms}if(o.length>1)p(o[0][0]).w++}
+  const rows=Object.entries(P).sort((a,b)=>b[1].w-a[1].w||(a[1].best??1e15)-(b[1].best??1e15)||b[1].n-a[1].n);
+  $('ranktb').innerHTML=rows.map(([u,x],k)=>`<tr class="${u===me?'me':''}"><td>${k+1}</td><td>${esc(name(u))}</td><td class="r">${x.w}</td><td class="r">${x.n}</td><td class="r t">${fmt(x.best)}</td></tr>`).join('');
+  rows.forEach(([u])=>loadNick(u))}
+
+// ---------- me ----------
+const ICON={star:'<path d="M15 3l3.5 7.5 8 1-6 5.5 1.6 8L15 21l-7.1 4 1.6-8-6-5.5 8-1z"/>',flame:'<path d="M15 3c1 5 7 7 7 14a7 7 0 01-14 0c0-4 2-6 3-8 1 3 2 4 4 4-1-4 0-7 0-10z"/>',bolt:'<path d="M17 2L6 17h8l-2 11 11-16h-8z"/>',crown:'<path d="M4 22l-1-13 6 5 6-9 6 9 6-5-1 13z"/>',people:'<circle cx="10" cy="10" r="4"/><circle cx="20" cy="10" r="4"/><path d="M2 26c0-5 4-8 8-8s8 3 8 8zM14 26c0-5 3-8 6-8 4 0 8 3 8 8z"/>',grid:'<path d="M3 3h24v24H3z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M11 3v24M19 3v24M3 11h24M3 19h24" stroke="currentColor" stroke-width="1.5"/>'};
+function streakOf(days){const set=new Set(days);let d=new Date(),n=0;if(!set.has(today(d))){d.setDate(d.getDate()-1);if(!set.has(today(d)))return 0}while(set.has(today(d))){n++;d.setDate(d.getDate()-1)}return n}
+function bestStreak(days){const s=[...new Set(days)].sort();let b=0,c=0,prev=null;for(const x of s){const t=new Date(x+'T12:00');c=prev&&(t-prev)/864e5<1.5?c+1:1;b=Math.max(b,c);prev=t}return b}
+function drawMe(){const rs=Object.values(myRes);$('mename').textContent=meDoc?.nick||'';
+  let wins=0;for(const [id,res] of Object.entries(duelRes)){const o=Object.entries(res).sort((a,b)=>a[1]-b[1]);if(o.length>1&&o[0][0]===me)wins++}
+  const days=rs.map(r=>r.day),stk=streakOf(days),bstk=bestStreak(days);
+  $('streak').textContent=stk;$('solved').textContent=rs.length;$('wins').textContent=wins;
+  $('stattb').innerHTML=DIFFS.map(([k,l])=>{const a=rs.filter(r=>r.diff===k).map(r=>r.ms);return`<tr><td>${l}</td><td class="r">${a.length}</td><td class="r t">${fmt(a.length?Math.min(...a):null)}</td><td class="r t">${fmt(a.length?a.reduce((x,y)=>x+y,0)/a.length:null)}</td></tr>`}).join('');
+  const B=[['grid','Første løsning','Løs din første Sudoku',rs.length>=1],['grid','Ti på stribe','Løs 10 Sudokuer',rs.length>=10],['grid','Halvtreds','Løs 50 Sudokuer',rs.length>=50],
+    ['crown','Første sejr','Vind en duel',wins>=1],['crown','Mester','Vind 10 dueller',wins>=10],['star','Ekspert','Løs en på Ekspert',rs.some(r=>r.diff==='ekspert')],
+    ['bolt','Lynhurtig','Løs Let under 5 min',rs.some(r=>r.diff==='let'&&r.ms<3e5)],['bolt','Turbo','Løs Svær under 15 min',rs.some(r=>r.diff==='svaer'&&r.ms<9e5)],
+    ['people','Holdånd','Gennemfør en gruppeduel (3+)',rs.some(r=>r.size>=3)],['flame','Tre dage','3 dage i træk',bstk>=3],['flame','En uge','7 dage i træk',bstk>=7],['flame','En måned','30 dage i træk',bstk>=30]];
+  $('badges').innerHTML=B.map(([ic,t,dsc,ok])=>`<div class="badge${ok?' got':''}"><svg viewBox="0 0 30 30" fill="currentColor" aria-hidden="true">${ICON[ic]}</svg><b>${t}</b><div class="small">${dsc}</div></div>`).join('')}
+$('logout').onclick=async()=>{await sb.auth.signOut();location.href=location.pathname};
+$('renform').onsubmit=e=>{e.preventDefault();const n=$('rename').value.trim();if(n){saveMe(()=>({nick:n}));$('rename').value='';toast('Navn ændret')}};
+
+function render(){if(view==='home')drawHome();else if(view==='play')drawBoard();else if(view==='duel')drawDuel();else if(view==='friends')drawFriends();else if(view==='rank')drawRank();else if(view==='me')drawMe();
+  $('who').textContent=meDoc?.nick||'';const em=$('myemail');if(em)em.textContent=myEmail}
+
+// ---------- boot ----------
+let busy=false;
+async function refresh(){if(!me||busy)return;busy=true;try{
+  const p=ok(await sb.from('players').select('*').eq('id',me).maybeSingle());if(p){meDoc=p;nicks[me]=p.nick}
+  const ls_=ok(await sb.from('links').select('from_id').eq('to_id',me));
+  const add=ls_.map(x=>x.from_id).filter(f=>f!==me&&!friends().includes(f)&&!(meDoc.removed||[]).includes(f));
+  if(add.length){add.forEach(loadNick);saveMe(m=>({friends:[...new Set([...(m?.friends||[]),...add])]}))}
+  const ds=ok(await sb.from('duels').select('*').contains('members',[me]).order('created_at',{ascending:false}).limit(60));
+  duels={};ds.forEach(r=>duels[r.id]=fromRow(r));
+  const ids=ds.map(r=>r.id);const dr={};ids.forEach(i=>dr[i]={});
+  if(ids.length)ok(await sb.from('results').select('duel,uid,ms').in('duel',ids)).forEach(r=>dr[r.duel][r.uid]=r.ms);
+  duelRes=dr;
+  const mr=ok(await sb.from('results').select('*').eq('uid',me));myRes={};mr.forEach(r=>myRes[r.duel]={...r,at:r.created_at});
+  render()}catch(e){toast('Kunne ikke hente data: '+err(e))}finally{busy=false}}
+function pendingDuel(){const m=location.search.match(/[?&]d=([a-z0-9]{8})/);if(m)return m[1];try{return localStorage.getItem('sd-pending')}catch(e){return null}}
+function route(){const id=pendingDuel();try{localStorage.removeItem('sd-pending')}catch(e){}if(id&&me&&meDoc)join(id)}
+async function boot(){
+  const C=window.SUDOKU_CONFIG||{};
+  if(!window.supabase||!C.url||C.url.includes('DIT-PROJEKT')){$('loginerr').textContent='Appen er ikke sat op endnu (mangler Supabase-nøgler i config.js).';$('loginform').hidden=true;show('login');return}
+  sb=supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){const d=pendingDuel();if(d)try{localStorage.setItem('sd-pending',d)}catch(e){}show('login');return}
+  me=session.user.id;myEmail=session.user.email||'';
+  let p;try{p=ok(await sb.from('players').select('*').eq('id',me).maybeSingle())}catch(e){$('loginerr').textContent='Kunne ikke hente din profil: '+err(e);show('login');return}
+  if(p){meDoc=p;go()}else{$('nick').value=(myEmail.split('@')[0]||'').slice(0,20);show('onboard')}
+}
+function go(){nicks[me]=meDoc.nick;show('home');refresh().then(route);
+  setInterval(()=>{if(!document.hidden&&view!=='play')refresh()},20000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view!=='play')refresh()})}
+$('loginform').onsubmit=async e=>{e.preventDefault();const email=$('email').value.trim();if(!email)return;$('loginbtn').disabled=true;
+  const d=pendingDuel();const r=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname+(d?'?d='+d:'')}});
+  $('loginbtn').disabled=false;$('loginerr').textContent=r.error?'Fejl: '+err(r.error):'Tjek din mail ('+email+') og klik på linket. Du kan lukke denne fane.'};
+$('nickform').onsubmit=async e=>{e.preventDefault();const n=$('nick').value.trim();if(!n)return;
+  for(let t=0;t<3;t++){const doc={id:me,nick:n,code:rid(6,'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'),friends:[],removed:[]};
+    const r=await sb.from('players').insert(doc).select().single();if(!r.error){meDoc=r.data;go();return}if(r.error.code!=='23505'){toast('Kunne ikke oprette profil: '+err(r.error));return}}
+  toast('Kunne ikke oprette profil, prøv igen')};
+boot();
+}
+
+</script>
+</body>
+</html>
