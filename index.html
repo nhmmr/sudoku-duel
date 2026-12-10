@@ -57,8 +57,10 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 <section id="v-load"><p class="muted">Forbinder …</p></section>
 
 <section id="v-login" hidden>
-<div class="card"><h2>Log ind</h2><p>Skriv din e-mail, så sender vi dig et login-link. Ingen adgangskode.</p>
-<form id="loginform" class="row"><input type="email" id="email" required autocomplete="email" placeholder="din@email.dk" style="flex:1"><button class="pri" id="loginbtn">Send link</button></form>
+<div class="card"><h2>Log ind</h2><p>Brug din e-mail og en adgangskode. Første gang trykker du <b>Opret konto</b>.</p>
+<form id="loginform" style="display:grid;gap:10px"><input type="email" id="email" required autocomplete="email" placeholder="din@email.dk">
+<input type="password" id="pw" required minlength="6" autocomplete="current-password" placeholder="Adgangskode (mindst 6 tegn)">
+<div class="row"><button class="pri" id="loginbtn" style="flex:1">Log ind</button><button type="button" id="signupbtn" style="flex:1">Opret konto</button></div></form>
 <p id="loginerr" class="muted small"></p></div>
 </section>
 
@@ -412,13 +414,12 @@ async function boot(){
 function go(){nicks[me]=meDoc.nick;show('home');refresh().then(route);
   setInterval(()=>{if(!document.hidden&&view!=='play')refresh()},20000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view!=='play')refresh()})}
-$('loginform').onsubmit=async e=>{e.preventDefault();const email=$('email').value.trim();if(!email)return;$('loginbtn').disabled=true;
-  const d=pendingDuel();const r=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname+(d?'?d='+d:'')}});
-  $('loginbtn').disabled=false;$('loginerr').textContent=r.error?'Fejl: '+err(r.error):'Tjek din mail ('+email+') og klik på linket. Du kan lukke denne fane.'};
-async function diag(e){let srv='?',cli='?';
-  try{const {data:{session:se}}=await sb.auth.getSession();const t=se?.access_token;if(t){const pl=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));cli='rolle='+pl.role+', sub='+(pl.sub===me?'= dit id':pl.sub)+', udløber '+new Date(pl.exp*1000).toLocaleTimeString('da-DK')}else cli='ingen token'}catch(x){cli='fejl: '+err(x)}
-  try{const r=await sb.rpc('whoami');srv=r.error?'fejl: '+err(r.error):JSON.stringify(r.data)}catch(x){srv='fejl: '+err(x)}
-  $('nickerr').textContent='Kunne ikke oprette profil: '+err(e)+' | Browser: '+cli+' | Server: '+srv+' | App-id: '+me}
+const after=async r=>{if(r.error){const m=err(r.error);$('loginerr').textContent=/invalid login/i.test(m)?'Forkert e-mail eller adgangskode. Er du ny, så tryk Opret konto.':/already registered/i.test(m)?'Den e-mail har allerede en konto. Tryk Log ind.':'Fejl: '+m;return}
+  if(!r.data.session){$('loginerr').textContent='Kontoen er oprettet, men Supabase kræver e-mail-bekræftelse. Tjek din mail.';return}
+  const d=pendingDuel();if(d)try{localStorage.setItem('sd-pending',d)}catch(e){};location.reload()};
+const creds=()=>({email:$('email').value.trim(),password:$('pw').value});
+$('loginform').onsubmit=async e=>{e.preventDefault();$('loginerr').textContent='Logger ind …';after(await sb.auth.signInWithPassword(creds()))};
+$('signupbtn').onclick=async()=>{if(!$('loginform').reportValidity())return;$('loginerr').textContent='Opretter …';after(await sb.auth.signUp(creds()))};
 $('nickform').onsubmit=async e=>{e.preventDefault();const n=$('nick').value.trim();if(!n)return;
   for(let t=0;t<3;t++){const doc={id:me,nick:n,code:rid(6,'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'),friends:[],removed:[]};
     const r=await sb.from('players').insert(doc).select().single();if(!r.error){meDoc=r.data;go();return}if(r.error.code!=='23505'){diag(r.error);return}}

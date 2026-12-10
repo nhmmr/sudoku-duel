@@ -3,7 +3,7 @@
 Udfordr dine venner på præcis det samme Sudoku-bræt. Alle spiller når det passer dem, hurtigste tid vinder.
 
 - 4 sværhedsgrader (Let, Mellem, Svær, Ekspert), unikke løsninger
-- Login med e-mail-link (Supabase Auth), vennekoder, dueller 1-mod-1 eller i grupper
+- Login med e-mail og adgangskode (Supabase Auth), vennekoder, dueller 1-mod-1 eller i grupper
 - Blyantsnoter, visk ud, fortryd, pause
 - Rangliste, statistik, streaks og badges, revanche-knap, invitationslink
 
