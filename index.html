@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sudoku-duel</title>
 <meta name="description" content="Udfordr dine venner på præcis det samme Sudoku-bræt. Hurtigste tid vinder.">
+<meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#15181d">
 <meta name="claude:search" content="En Sudoku-app hvor venner udfordrer hinanden på præcis det samme bræt og sammenligner tider. Man vælger sværhedsgrad, inviterer en eller flere venner, spiller når det passer, og ser placeringer, rangliste, statistik, streaks og badges. Ligner et avisopslag med Sudoku-gitter, blyantsnoter og en tusch-gul markering.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,7 +16,8 @@
    PICTURE: the 9x9 grid itself, large, with a highlighter-yellow selection
    COLOUR and TYPE: white paper, ink, cobalt pen for your digits, highlighter yellow; Archivo + Inter
    LAYOUT: one phone-width column, bottom tab bar, board fills the play screen */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1318);--ink:light-dark(#15181d,#eef1f5);--mute:light-dark(#5d6472,#9aa3b2);--line:light-dark(#d5d9e0,#2a313b);--soft:light-dark(#f1f3f7,#181e26);--pen:light-dark(#2a4bd7,#8aa0ff);--hi:light-dark(#ffe14d,#5c4d00);--hiink:light-dark(#15181d,#fff6c2);--peer:light-dark(#eaf0ff,#1b2540);--ok:light-dark(#137a3e,#6fd39a)}
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#15181d;--mute:#5d6472;--line:#d5d9e0;--soft:#f1f3f7;--pen:#2a4bd7;--hi:#ffe14d;--hiink:#15181d;--peer:#eaf0ff;--ok:#137a3e;--diag:#f8e6d6;--green:#137a3e;--orange:#c25400}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1318;--ink:#eef1f5;--mute:#9aa3b2;--line:#2a313b;--soft:#181e26;--pen:#8aa0ff;--hi:#5c4d00;--hiink:#fff6c2;--peer:#1b2540;--ok:#6fd39a;--diag:#33261a;--green:#6fd39a;--orange:#ffab5e}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -102,13 +104,13 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 <style>
 .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 10px}
 .timer{font:800 26px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
-.board{--n:9;--nc:3;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));aspect-ratio:1;border:3px solid var(--ink);border-radius:6px;overflow:hidden;user-select:none;position:relative;background:var(--bg)}
+.board{--n:9;--nc:3;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:repeat(var(--n),minmax(0,1fr));aspect-ratio:1;border:3px solid var(--ink);border-radius:6px;overflow:hidden;user-select:none;position:relative;background:var(--bg)}
 .cell{border:0;border-radius:0;min-height:0;padding:0;background:var(--bg);border-right:1px solid var(--line);border-bottom:1px solid var(--line);font:600 calc(min(528px,100vw - 38px) / var(--n) * .58)/1 Archivo,sans-serif;display:grid;place-items:center;position:relative}
 .cell.br{border-right:2px solid var(--ink)}.cell.bb{border-bottom:2px solid var(--ink)}.cell.lc{border-right:0}.cell.lr{border-bottom:0}
-.cell.d1,.cell.d2{background-color:light-dark(#f8e6d6,#33261a)}
+.cell.d1,.cell.d2{background-color:var(--diag)}
 .cell.g{font-weight:800}.cell.u{color:var(--mine,var(--pen))}
 :root[data-mine=ink]{--mine:var(--ink)}:root[data-mine=ink] .cell.u{font-weight:800}
-:root[data-mine=green]{--mine:light-dark(#137a3e,#6fd39a)}:root[data-mine=orange]{--mine:light-dark(#c25400,#ffab5e)}
+:root[data-mine=green]{--mine:var(--green)}:root[data-mine=orange]{--mine:var(--orange)}
 .swatch{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}
 .cell.p{background-color:var(--peer)}.cell.same{background-color:var(--hi);color:var(--hiink)}.cell.sel{background-color:var(--hi);color:var(--hiink);box-shadow:inset 0 0 0 3px var(--ink)}
 .notes{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(var(--nc),1fr);font:500 calc(min(528px,100vw - 38px) / var(--n) * .2)/1 Inter,sans-serif;color:var(--mute)}
@@ -453,7 +455,7 @@ function drawMe(){const rs=Object.values(myRes);$('mename').textContent=meDoc?.n
     ['people','Holdånd','Gennemfør en gruppeduel (3+)',rs.some(r=>r.size>=3)],['flame','Tre dage','3 dage i træk',bstk>=3],['flame','En uge','7 dage i træk',bstk>=7],['flame','En måned','30 dage i træk',bstk>=30]];
   $('badges').innerHTML=B.map(([ic,t,dsc,ok])=>`<div class="badge${ok?' got':''}"><svg viewBox="0 0 30 30" fill="currentColor" aria-hidden="true">${ICON[ic]}</svg><b>${t}</b><div class="small">${dsc}</div></div>`).join('')}
 $('logout').onclick=async()=>{await sb.auth.signOut();location.href=location.pathname};
-const MINE=[['pen','Blå','var(--pen)'],['ink','Som de faste','var(--ink)'],['green','Grøn','light-dark(#137a3e,#6fd39a)'],['orange','Orange','light-dark(#c25400,#ffab5e)']];
+const MINE=[['pen','Blå','var(--pen)'],['ink','Som de faste','var(--ink)'],['green','Grøn','var(--green)'],['orange','Orange','var(--orange)']];
 let mine='pen';try{mine=localStorage.getItem('sd-mine')||'pen'}catch(e){}
 const applyMine=()=>{if(mine==='pen')delete document.documentElement.dataset.mine;else document.documentElement.dataset.mine=mine;
   $('minecol').innerHTML=MINE.map(([k,l,c])=>`<button data-m="${k}" aria-pressed="${k===mine}"><span class="swatch" style="background:${c}"></span>${l}</button>`).join('')};
