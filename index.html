@@ -114,6 +114,9 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 .pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin-top:12px}
 .pad button{padding:0;min-height:54px;font:800 24px Archivo,sans-serif;border-radius:10px}
 .pad button:disabled{opacity:.25}
+.pad button{touch-action:none}
+.ghost{position:fixed;z-index:20;width:48px;height:48px;margin:-24px 0 0 -24px;opacity:.92;border-radius:14px;background:var(--pen);color:#fff;display:grid;place-items:center;font:800 30px Archivo,sans-serif;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.cell.drop{background:var(--pen);color:#fff}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
 .tools button{padding:0 4px;font-size:15px}
 #notebtn[aria-pressed=true]{background:var(--pen);color:#fff;border-color:var(--pen);font-weight:600}
@@ -300,7 +303,19 @@ async function check(){if(g.vals.includes(0))return;
   try{ok(await sb.from('results').insert({duel:id,uid:me,ms,diff:d.diff,created_at:r.at,day:r.day,size:r.size}))}catch(e){toast('Tiden kunne ikke gemmes: '+err(e))}
   ls.set('sd-'+id,null);openDuel(id)}
 $('board').onclick=e=>{const c=e.target.closest('.cell');if(c&&g&&!g.paused){g.sel=+c.dataset.i;drawBoard()}};
-$('pad').onclick=e=>{const b=e.target.closest('button');if(b)input(+b.dataset.d)};
+let drag=null,skipClick=false;const LIFT=44;
+const cellAt=(x,y)=>{const el=document.elementFromPoint(x,y);return el?.closest?.('#board .cell')||null};
+$('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||b.disabled||!g||g.done||g.paused)return;
+  drag={d:+b.dataset.d,x:e.clientX,y:e.clientY,on:false,ghost:null,over:null};b.setPointerCapture?.(e.pointerId)});
+$('pad').addEventListener('pointermove',e=>{if(!drag)return;
+  if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<10)return;drag.on=true;const gh=document.createElement('div');gh.className='ghost';gh.textContent=drag.d;document.body.appendChild(gh);drag.ghost=gh}
+  const x=e.clientX,y=e.clientY-LIFT;drag.ghost.style.left=x+'px';drag.ghost.style.top=(y-46)+'px';
+  const c=cellAt(x,y);if(c!==drag.over){drag.over?.classList.remove('drop');drag.over=c;c?.classList.add('drop')}e.preventDefault()});
+const endDrag=drop=>{if(!drag)return;const d=drag;drag=null;d.ghost?.remove();d.over?.classList.remove('drop');
+  if(d.on){skipClick=true;setTimeout(()=>skipClick=false,50);if(drop&&d.over){g.sel=+d.over.dataset.i;input(d.d);drawBoard()}}};
+$('pad').addEventListener('pointerup',()=>endDrag(true));
+$('pad').addEventListener('pointercancel',()=>endDrag(false));
+$('pad').onclick=e=>{if(skipClick)return;const b=e.target.closest('button');if(b)input(+b.dataset.d)};
 $('notebtn').onclick=()=>{g.noteMode=!g.noteMode;drawBoard()};
 $('erasebtn').onclick=erase;$('undobtn').onclick=undo;
 $('pausebtn').onclick=()=>{g.paused=!g.paused;drawBoard()};
