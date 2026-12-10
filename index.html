@@ -80,6 +80,7 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 
 <style>
 .list{display:grid;gap:8px;margin:8px 0 0}
+.drow{display:flex;gap:8px;align-items:stretch}.drow .duel{flex:1}.dx{flex:none;padding:0 12px;font-size:14px;color:#c0362c}
 .duel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;text-align:left;padding:12px 14px;height:auto;width:100%;border-radius:14px}
 .duel .who{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .duel .st{font-size:14px;color:var(--mute)}
@@ -135,7 +136,6 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 <div class="board" id="board"></div>
 <div class="pad" id="pad"></div>
 <div class="tools"><button id="notebtn" aria-pressed="false">Noter</button><button id="erasebtn">Visk ud</button><button id="undobtn">Fortryd</button><button id="pausebtn">Pause</button><button id="restartbtn">Forfra</button></div>
-<div id="confirm" class="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="ctitle"><h3 id="ctitle">Start forfra?</h3><p>Alle dine tal og noter bliver slettet, og brættet står som fra start. Uret fortsætter, så tiden indtil nu tæller stadig med.</p><div class="row"><button id="cno" style="flex:1">Nej, fortsæt</button><button id="cyes" class="pri" style="flex:1">Ja, start forfra</button></div></div></div>
 </section>
 
 <style>
@@ -205,6 +205,7 @@ tr.me td{font-weight:700}
 </div>
 
 <nav class="tabs" id="tabs" hidden><button data-v="home">Spil</button><button data-v="friends">Venner</button><button data-v="rank">Rangliste</button><button data-v="me">Mig</button></nav>
+<div id="confirm" class="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="ctitle"><h3 id="ctitle"></h3><p id="ctext"></p><div class="row"><button id="cno" style="flex:1"></button><button id="cyes" class="pri" style="flex:1"></button></div></div></div>
 <div id="toast" role="status"></div>
 <script>
 {
@@ -366,12 +367,23 @@ $('pad').onclick=e=>{if(skipClick)return;const b=e.target.closest('button');if(b
 $('notebtn').onclick=()=>{g.noteMode=!g.noteMode;drawBoard()};
 $('erasebtn').onclick=erase;$('undobtn').onclick=undo;
 $('pausebtn').onclick=()=>{g.paused=!g.paused;drawBoard()};
-$('restartbtn').onclick=()=>{if(!g||g.done)return;$('confirm').hidden=false;$('cno').focus()};
-$('cno').onclick=()=>{$('confirm').hidden=true};
-$('confirm').onclick=e=>{if(e.target.id==='confirm')$('confirm').hidden=true};
-$('cyes').onclick=()=>{$('confirm').hidden=true;if(!g||g.done)return;g.vals=g.given.slice();g.notes=Array(g.G.N).fill(0);g.hist=[];g.noteMode=false;g.paused=false;g.sel=g.given.indexOf(0);saveG();drawBoard();toast('Brættet er nulstillet')};
+let cRes=null;
+function ask(title,text,yes,no='Nej, fortryd'){$('ctitle').textContent=title;$('ctext').textContent=text;$('cyes').textContent=yes;$('cno').textContent=no;$('confirm').hidden=false;$('cno').focus();return new Promise(r=>cRes=r)}
+const closeAsk=v=>{$('confirm').hidden=true;const r=cRes;cRes=null;r&&r(v)};
+$('cno').onclick=()=>closeAsk(false);$('cyes').onclick=()=>closeAsk(true);
+$('confirm').onclick=e=>{if(e.target.id==='confirm')closeAsk(false)};
+$('restartbtn').onclick=async()=>{if(!g||g.done)return;
+  if(!await ask('Start forfra?','Alle dine tal og noter bliver slettet, og brættet står som fra start. Uret fortsætter, så tiden indtil nu tæller stadig med.','Ja, start forfra','Nej, fortsæt'))return;
+  if(!g||g.done)return;g.vals=g.given.slice();g.notes=Array(g.G.N).fill(0);g.hist=[];g.noteMode=false;g.paused=false;g.sel=g.given.indexOf(0);saveG();drawBoard();toast('Brættet er nulstillet')};
+async function leave(id){const d=duels[id];if(!d)return;const started=!!ls.get('sd-'+id),fromOther=d.by!==me&&!started,solo=d.members.length<=1;
+  const ok_=await ask(fromOther?'Afvis udfordringen?':'Slet spillet?',
+    fromOther?'Du bliver fjernet fra duellen og kan ikke spille den senere. De andre kan stadig spille.':
+    solo?'Spillet og din tid indtil nu bliver slettet for altid.':'Du forlader duellen, og dit spil indtil nu bliver slettet. De andre kan stadig spille.',
+    fromOther?'Ja, afvis':'Ja, slet');if(!ok_)return;
+  try{ok(await sb.rpc('leave_duel',{duel_id:id}))}catch(e){toast('Kunne ikke '+(fromOther?'afvise':'slette')+': '+err(e));return}
+  ls.set('sd-'+id,null);delete duels[id];delete duelRes[id];if(curDuel===id){curDuel=null;g=null}toast(fromOther?'Udfordringen er afvist':'Spillet er slettet');show('home')}
 $('backbtn').onclick=()=>{saveG();show('home')};
-document.addEventListener('keydown',e=>{if(!$('confirm').hidden){if(e.key==='Escape')$('confirm').hidden=true;return}if(view!=='play'||!g||e.target.tagName==='INPUT')return;const k=e.key;
+document.addEventListener('keydown',e=>{if(!$('confirm').hidden){if(e.key==='Escape')closeAsk(false);return}if(view!=='play'||!g||e.target.tagName==='INPUT')return;const k=e.key;
   if(/^[1-9]$/.test(k)&&+k<=g.G.n)input(+k);else if(k==='Backspace'||k==='Delete'||k==='0')erase();
   else if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='z')undo();else if(k==='n'||k==='N'){g.noteMode=!g.noteMode;drawBoard()}
   else if(k.startsWith('Arrow')){const n=g.G.n,s=Math.max(0,g.sel),r=s/n|0,c=s%n;const m={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[k];g.sel=((r+m[0]+n)%n)*n+(c+m[1]+n)%n;drawBoard()}else return;e.preventDefault()});
@@ -391,7 +403,8 @@ function drawDuel(){const id=curDuel,d=duels[id];if(!d)return;const{done,pending
   const mine=done.findIndex(x=>x[0]===me);
   $('dtitle').textContent=mine<0?'Du har ikke spillet endnu':pending.length?'Du ligger nr. '+(mine+1)+' indtil videre':mine===0&&done.length>1?'Du vandt!':done.length>1?'Du blev nr. '+(mine+1):'Løst på '+fmt(done[0]?.[1]);
   $('podium').innerHTML=done.map(([u,ms],k)=>`<div class="place${k===0&&done.length>1?' first':''}"><b class="n">${k+1}</b><span>${esc(name(u))}</span><span class="t">${fmt(ms)}</span></div>`).join('')+pending.map(u=>`<div class="place"><b class="n muted">–</b><span>${esc(name(u))}</span><span class="muted small">spiller endnu ikke færdig</span></div>`).join('');
-  $('dact').innerHTML=(mine<0?'<button class="pri" id="dplay">Spil nu</button>':'')+'<button id="drev">Revanche</button>';
+  $('dact').innerHTML=(mine<0?'<button class="pri" id="dplay">Spil nu</button>':'')+'<button id="drev">Revanche</button>'+(mine<0?`<button id="dleave" style="color:#c0362c">${d.by!==me&&!ls.get('sd-'+id)?'Afvis':'Slet'}</button>`:'');
+  const lv=$('dleave');if(lv)lv.onclick=()=>leave(id);
   const p=$('dplay');if(p)p.onclick=()=>openPlay(id);
   $('drev').onclick=()=>newDuel(d.diff,d.members,vOf(d));
   $('dcode').textContent=id}
@@ -410,13 +423,14 @@ function drawHome(){vchips($('newvar'),newVar,k=>{newVar=k;try{localStorage.setI
   const row=([id,d],t)=>{const r=duelRes[id]||{},others=d.members.filter(m=>m!==me);const ppl=others.length?others.map(name).join(', '):'Solo';
     let st;if(t==='turn'){const s=ls.get('sd-'+id);st=s?'I gang · '+fmt(s.elapsed):'Ny · '+(Object.keys(r).length)+' af '+d.members.length+' færdige'}
     else{const o=Object.entries(r).sort((a,b)=>a[1]-b[1]),k=o.findIndex(x=>x[0]===me);st='Din tid '+fmt(r[me]??myRes[id]?.ms)+(o.length>1?' · nr. '+(k+1)+' af '+o.length:'')+(t==='wait'?' · venter på '+(d.members.length-o.length):'')}
-    return`<button class="duel${t==='turn'?' turn':''}" data-id="${esc(id)}" data-t="${t}"><span class="who">${esc(ppl)}</span><span class="tag">${VS[vOf(d)]} · ${DN[d.diff]}</span><span class="st">${esc(st)}</span></button>`};
+    const act=t==='turn'?`<button class="dx" data-x="${esc(id)}">${d.by!==me&&!ls.get('sd-'+id)?'Afvis':'Slet'}</button>`:'';
+    return`<div class="drow"><button class="duel${t==='turn'?' turn':''}" data-id="${esc(id)}" data-t="${t}"><span class="who">${esc(ppl)}</span><span class="tag">${VS[vOf(d)]} · ${DN[d.diff]}</span><span class="st">${esc(st)}</span></button>${act}</div>`};
   const sec=(h,a,t,n=99)=>a.length?`<h3 style="margin:22px 0 4px">${h}</h3><div class="list">${a.slice(0,n).map(x=>row(x,t)).join('')}</div>`:'';
   $('duels').innerHTML=(list.length?'':'<p class="muted" style="margin-top:22px">Ingen dueller endnu. Start en ovenfor.</p>')+sec('Din tur',turn,'turn')+sec('Venter på andre',wait,'wait')+sec('Afsluttet',fin,'fin',15);
   list.forEach(([,d])=>d.members.forEach(loadNick))}
 $('pick').onclick=e=>{const f=e.target.closest('.chip')?.dataset.f;if(f){picked.has(f)?picked.delete(f):picked.add(f);render()}};
 $('startbtn').onclick=()=>newDuel(newDiff,[me,...picked],newVar);
-$('duels').onclick=e=>{const b=e.target.closest('.duel');if(b)b.dataset.t==='turn'?openPlay(b.dataset.id):openDuel(b.dataset.id)};
+$('duels').onclick=e=>{const x=e.target.closest('.dx');if(x){leave(x.dataset.x);return}const b=e.target.closest('.duel');if(b)b.dataset.t==='turn'?openPlay(b.dataset.id):openDuel(b.dataset.id)};
 $('joinform').onsubmit=e=>{e.preventDefault();join($('joincode').value);$('joincode').value=''};
 
 // ---------- friends ----------
