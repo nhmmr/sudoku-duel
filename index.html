@@ -89,6 +89,7 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 <div class="card" style="border-width:2px;border-color:var(--ink)">
 <h2>Ny udfordring</h2>
 <p class="muted small" style="margin:6px 0 12px">Alle får præcis samme bræt og spiller, når det passer dem. Hurtigste tid vinder.</p>
+<div class="chips" id="newvar" style="margin-bottom:12px"></div>
 <div class="seg" id="newdiff"></div>
 <h3 style="margin:16px 0 8px">Udfordr</h3>
 <div class="chips" id="pick"></div>
@@ -101,20 +102,19 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 <style>
 .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 10px}
 .timer{font:800 26px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
-.board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));aspect-ratio:1;border:3px solid var(--ink);border-radius:6px;overflow:hidden;user-select:none;position:relative;background:var(--bg)}
-.cell{border:0;border-radius:0;min-height:0;padding:0;background:var(--bg);border-right:1px solid var(--line);border-bottom:1px solid var(--line);font:600 clamp(18px,6.4vw,32px)/1 Archivo,sans-serif;display:grid;place-items:center;position:relative}
-.cell:nth-child(9n){border-right:0}.cell:nth-child(n+73){border-bottom:0}
-.cell:nth-child(9n+3),.cell:nth-child(9n+6){border-right:2px solid var(--ink)}
-.cell:nth-child(n+19):nth-child(-n+27),.cell:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--ink)}
+.board{--n:9;--nc:3;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));aspect-ratio:1;border:3px solid var(--ink);border-radius:6px;overflow:hidden;user-select:none;position:relative;background:var(--bg)}
+.cell{border:0;border-radius:0;min-height:0;padding:0;background:var(--bg);border-right:1px solid var(--line);border-bottom:1px solid var(--line);font:600 calc(min(528px,100vw - 38px) / var(--n) * .58)/1 Archivo,sans-serif;display:grid;place-items:center;position:relative}
+.cell.br{border-right:2px solid var(--ink)}.cell.bb{border-bottom:2px solid var(--ink)}.cell.lc{border-right:0}.cell.lr{border-bottom:0}
+.cell.d1,.cell.d2{background-color:light-dark(#f8e6d6,#33261a)}
 .cell.g{font-weight:800}.cell.u{color:var(--mine,var(--pen))}
 :root[data-mine=ink]{--mine:var(--ink)}:root[data-mine=ink] .cell.u{font-weight:800}
 :root[data-mine=green]{--mine:light-dark(#137a3e,#6fd39a)}:root[data-mine=orange]{--mine:light-dark(#c25400,#ffab5e)}
 .swatch{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}
-.cell.p{background:var(--peer)}.cell.same{background:var(--hi);color:var(--hiink)}.cell.sel{background:var(--hi);color:var(--hiink);box-shadow:inset 0 0 0 3px var(--ink)}
-.notes{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);font:500 clamp(8px,2.2vw,12px)/1 Inter,sans-serif;color:var(--mute)}
+.cell.p{background-color:var(--peer)}.cell.same{background-color:var(--hi);color:var(--hiink)}.cell.sel{background-color:var(--hi);color:var(--hiink);box-shadow:inset 0 0 0 3px var(--ink)}
+.notes{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(var(--nc),1fr);font:500 calc(min(528px,100vw - 38px) / var(--n) * .2)/1 Inter,sans-serif;color:var(--mute)}
 .notes span{display:grid;place-items:center}
 .paused{position:absolute;inset:0;background:var(--bg);display:grid;place-items:center;z-index:2;text-align:center}
-.pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin-top:12px}
+.pad{--n:9;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px;margin-top:12px}
 .pad button{padding:0;min-height:54px;font:800 24px Archivo,sans-serif;border-radius:10px}
 .pad button:disabled{opacity:.25}
 .pad button{touch-action:none}
@@ -172,6 +172,7 @@ tr.me td{font-weight:700}
 <section id="v-rank" hidden>
 <h2 style="margin-top:10px">Rangliste</h2>
 <p class="muted small">Dig og dem du har spillet dueller med, ud fra de seneste 60 dueller. En sejr kræver mindst to færdige spillere.</p>
+<div class="chips" id="rankvar" style="margin-bottom:10px"></div>
 <div class="seg" id="rankdiff"></div>
 <table><thead><tr><th>#</th><th>Spiller</th><th class="r">Sejre</th><th class="r">Løst</th><th class="r">Bedste</th></tr></thead><tbody id="ranktb"></tbody></table>
 </section>
@@ -189,6 +190,7 @@ tr.me td{font-weight:700}
 <h2 style="margin-top:10px" id="mename"></h2>
 <div class="big"><div><b id="streak">0</b><span class="small">dage i træk</span></div><div><b id="solved">0</b><span class="small">løste</span></div><div><b id="wins">0</b><span class="small">sejre</span></div></div>
 <h3>Statistik</h3>
+<div class="chips" id="statvar" style="margin:8px 0 0"></div>
 <table><thead><tr><th>Niveau</th><th class="r">Løst</th><th class="r">Bedste</th><th class="r">Snit</th></tr></thead><tbody id="stattb"></tbody></table>
 <h3 style="margin-top:22px">Badges</h3>
 <div class="badges" id="badges"></div>
@@ -215,6 +217,7 @@ let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('Kopieret')}catch(e){toast('Kunne ikke kopiere – koden er '+t)}};
 
+let newVar='klassisk',rankVar='klassisk',statVar='klassisk';try{newVar=localStorage.getItem('sd-var')||'klassisk'}catch(e){}
 let sb,me,myEmail='',meDoc=null,nicks={},duels={},myRes={},duelRes={},view='load',newDiff='let',rankDiff='let',picked=new Set(),curDuel=null,g=null;
 
 const VIEWS=['load','login','reset','onboard','home','play','duel','friends','rank','me'];
@@ -238,32 +241,58 @@ let q=Promise.resolve();
 const saveMe=fn=>{q=q.then(async()=>{const p=fn(meDoc);meDoc={...meDoc,...p};render();ok(await sb.from('players').update(p).eq('id',me))}).catch(e=>toast('Kunne ikke gemme: '+err(e)))};
 
 // ---------- Sudoku engine ----------
-const R=[],C=[],B=[];for(let i=0;i<81;i++){R[i]=i/9|0;C[i]=i%9;B[i]=(R[i]/3|0)*3+(C[i]/3|0)}
-const PEERS=[...Array(81)].map((_,i)=>[...Array(81).keys()].filter(j=>j!==i&&(R[j]===R[i]||C[j]===C[i]||B[j]===B[i])));
+const VARS=[['klassisk','Klassisk','Klassisk'],['mini4','Mini 4×4','4×4'],['mini6','Mini 6×6','6×6'],['diagonal','Diagonal','Diagonal'],['puslespil','Puslespil','Puslespil']];
+const VN=Object.fromEntries(VARS.map(v=>[v[0],v[1]])),VS=Object.fromEntries(VARS.map(v=>[v[0],v[2]]));
+const vOf=x=>x?.variant||'klassisk';
+const sizeOf=v=>v==='mini4'?4:v==='mini6'?6:9;
+function stdReg(n){const [bh,bw]=n===4?[2,2]:n===6?[2,3]:[3,3];return [...Array(n*n)].map((_,i)=>{const r=i/n|0,c=i%n;return (r/bh|0)*(n/bw)+(c/bw|0)})}
+const GEO={};
+function geo(variant,layout){const key=variant+'|'+(layout||'');if(GEO[key])return GEO[key];
+  const n=sizeOf(variant),N=n*n,reg=layout?[...layout].map(c=>parseInt(c,36)):stdReg(n);
+  const units=[];for(let r=0;r<n;r++)units.push([...Array(n).keys()].map(c=>r*n+c));for(let c=0;c<n;c++)units.push([...Array(n).keys()].map(r=>r*n+c));
+  for(let k=0;k<n;k++)units.push([...Array(N).keys()].filter(i=>reg[i]===k));
+  if(variant==='diagonal'){units.push([...Array(n).keys()].map(k=>k*n+k));units.push([...Array(n).keys()].map(k=>k*n+n-1-k))}
+  const cu=[...Array(N)].map(()=>[]);units.forEach((u,k)=>u.forEach(i=>cu[i].push(k)));
+  const peers=[...Array(N)].map((_,i)=>{const st=new Set();cu[i].forEach(k=>units[k].forEach(j=>j!==i&&st.add(j)));return st});
+  const diag=new Set(variant==='diagonal'?units.slice(3*n).flat():[]);
+  return GEO[key]={n,N,reg,units,cu,peers,diag,full:((1<<(n+1))-1)&~1}}
 const pop=m=>{let k=0;while(m){m&=m-1;k++}return k};
-function search(gr,limit,rand){const r=Array(9).fill(0),c=Array(9).fill(0),b=Array(9).fill(0);
-for(let i=0;i<81;i++)if(gr[i]){const m=1<<gr[i];r[R[i]]|=m;c[C[i]]|=m;b[B[i]]|=m}
-let n=0,out=null;const rec=()=>{let best=-1,bm=0,bc=10;
-for(let i=0;i<81;i++)if(!gr[i]){const m=~(r[R[i]]|c[C[i]]|b[B[i]])&0x3FE,k=pop(m);if(k<bc){bc=k;best=i;bm=m;if(!k)return}}
+function search(gr,G,limit,rand,maxNodes=4e5){const U=Array(G.units.length).fill(0),{N,cu,full}=G;
+for(let i=0;i<N;i++)if(gr[i]){const m=1<<gr[i];for(const k of cu[i])U[k]|=m}
+let n=0,out=null,nodes=0,abort=false;const rec=()=>{if(++nodes>maxNodes){abort=true;return}let best=-1,bm=0,bc=99;
+for(let i=0;i<N;i++)if(!gr[i]){let u=0;for(const k of cu[i])u|=U[k];const m=full&~u,c=pop(m);if(c<bc){bc=c;best=i;bm=m;if(!c)return}}
 if(best<0){n++;if(!out)out=gr.slice();return}
-const ds=[];for(let d=1;d<=9;d++)if(bm&(1<<d))ds.push(d);if(rand)ds.sort(()=>Math.random()-.5);
-for(const d of ds){const m=1<<d;gr[best]=d;r[R[best]]|=m;c[C[best]]|=m;b[B[best]]|=m;rec();gr[best]=0;r[R[best]]&=~m;c[C[best]]&=~m;b[B[best]]&=~m;if(n>=limit)return}};
-rec();return{n,out}}
-const TARGET={let:38,mellem:32,svaer:27,ekspert:24};
-function gen1(diff){const sol=search(Array(81).fill(0),1,true).out,p=sol.slice();let clues=81;
-for(const i of [...Array(41).keys()].sort(()=>Math.random()-.5)){if(clues<=TARGET[diff])break;const j=80-i,a=p[i],bb=p[j];p[i]=0;p[j]=0;
-if(search(p.slice(),2).n!==1){p[i]=a;p[j]=bb}else clues-=i===j?1:2}
-for(const i of [...Array(81).keys()].sort(()=>Math.random()-.5)){if(clues<=TARGET[diff])break;if(!p[i])continue;const a=p[i];p[i]=0;if(search(p.slice(),2).n!==1)p[i]=a;else clues--}
-return{puzzle:p.join(''),solution:sol.join(''),clues}}
-function generate(diff){let best=null;for(let t=0;t<8;t++){const x=gen1(diff);if(!best||x.clues<best.clues)best=x;if(best.clues<=TARGET[diff])break}return best}
+const ds=[];for(let d=1;d<=G.n;d++)if(bm&(1<<d))ds.push(d);if(rand)ds.sort(()=>Math.random()-.5);
+for(const d of ds){const m=1<<d;gr[best]=d;for(const k of cu[best])U[k]|=m;rec();gr[best]=0;for(const k of cu[best])U[k]&=~m;if(n>=limit||abort)return}};
+rec();return{n,out,abort}}
+const TARGET={9:{let:38,mellem:32,svaer:27,ekspert:24},6:{let:20,mellem:16,svaer:13,ekspert:11},4:{let:9,mellem:7,svaer:6,ekspert:5}};
+function connected(reg,n,k){const cells=[];for(let i=0;i<n*n;i++)if(reg[i]===k)cells.push(i);const seen=new Set([cells[0]]),st=[cells[0]];
+  while(st.length){const i=st.pop(),r=i/n|0,c=i%n;for(const j of [c>0?i-1:-1,c<n-1?i+1:-1,r>0?i-n:-1,r<n-1?i+n:-1])if(j>=0&&reg[j]===k&&!seen.has(j)){seen.add(j);st.push(j)}}return seen.size===cells.length}
+function jigsaw(n){const N=n*n,nbs=i=>{const r=i/n|0,c=i%n;return [c>0?i-1:-1,c<n-1?i+1:-1,r>0?i-n:-1,r<n-1?i+n:-1].filter(j=>j>=0)};
+  for(;;){const reg=stdReg(n);let done=0,tries=0;
+  while(done<n*6&&tries<20000){tries++;const a=Math.random()*N|0,A=reg[a],nb=nbs(a).filter(j=>reg[j]!==A);if(!nb.length)continue;
+    const B=reg[nb[Math.random()*nb.length|0]];
+    const cand=[];for(let b=0;b<N;b++)if(reg[b]===B&&b!==a&&nbs(b).some(j=>reg[j]===A&&j!==a))cand.push(b);if(!cand.length)continue;
+    const b=cand[Math.random()*cand.length|0];reg[a]=B;reg[b]=A;if(connected(reg,n,A)&&connected(reg,n,B))done++;else{reg[a]=A;reg[b]=B}}
+  const lay=reg.map(x=>x.toString(36)).join('');const G=geo('puslespil',lay);const s=search(Array(N).fill(0),G,1,true,2e5);if(s.out)return lay}}
+function gen1(variant,diff,layout){const G=geo(variant,layout),{N}=G,T=TARGET[G.n][diff];
+  const sr=search(Array(N).fill(0),G,1,true,2e5);if(!sr.out)return null;const sol=sr.out,p=sol.slice();let clues=N;
+  const uniq=()=>{const r=search(p.slice(),G,2,false,6e4);return !r.abort&&r.n===1};
+  for(const i of [...Array(Math.ceil(N/2)).keys()].sort(()=>Math.random()-.5)){if(clues<=T)break;const j=N-1-i,a=p[i],bb=p[j];p[i]=0;p[j]=0;
+    if(!uniq()){p[i]=a;p[j]=bb}else clues-=i===j?1:2}
+  for(const i of [...Array(N).keys()].sort(()=>Math.random()-.5)){if(clues<=T)break;if(!p[i])continue;const a=p[i];p[i]=0;if(!uniq())p[i]=a;else clues--}
+  return{puzzle:p.join(''),solution:sol.join(''),clues,layout:layout||null}}
+function generate(variant,diff){const T=TARGET[sizeOf(variant)][diff];let best=null;
+  for(let t=0;t<8;t++){const lay=variant==='puslespil'?jigsaw(9):null;const x=gen1(variant,diff,lay);if(!x)continue;if(!best||x.clues<best.clues)best=x;if(best.clues<=T)break}return best}
 
 // ---------- duels ----------
-const fromRow=r=>({puzzle:r.puzzle,solution:r.solution,diff:r.diff,by:r.created_by,at:r.created_at,members:r.members});
-async function newDuel(diff,members){
+const fromRow=r=>({puzzle:r.puzzle,solution:r.solution,diff:r.diff,variant:r.variant||'klassisk',layout:r.layout||null,by:r.created_by,at:r.created_at,members:r.members});
+async function newDuel(diff,members,variant='klassisk'){
   toast('Laver bræt …');await new Promise(r=>setTimeout(r,30));
-  const {puzzle,solution}=generate(diff),id=rid(8);
-  const d={puzzle,solution,diff,by:me,at:Date.now(),members:[...new Set(members)]};
-  try{ok(await sb.from('duels').insert({id,puzzle,solution,diff,created_by:me,created_at:d.at,members:d.members}));duels[id]=d;duelRes[id]={};openPlay(id)}catch(e){toast('Kunne ikke oprette duel: '+err(e))}
+  const gen=generate(variant,diff);if(!gen){toast('Kunne ikke lave et bræt, prøv igen');return}
+  const {puzzle,solution,layout}=gen,id=rid(8);
+  const d={puzzle,solution,diff,variant,layout,by:me,at:Date.now(),members:[...new Set(members)]};
+  try{ok(await sb.from('duels').insert({id,puzzle,solution,diff,variant,layout,created_by:me,created_at:d.at,members:d.members}));duels[id]=d;duelRes[id]={};openPlay(id)}catch(e){toast('Kunne ikke oprette duel: '+err(e))}
 }
 async function getDuel(id){if(duels[id])return duels[id];const r=ok(await sb.from('duels').select('*').eq('id',id).maybeSingle());return r?fromRow(r):null}
 async function join(id){
@@ -284,34 +313,39 @@ async function openPlay(id){
   const d=await getDuel(id).catch(()=>null);if(!d){toast('Duellen findes ikke');return}
   curDuel=id;setHash('duel-'+id);
   const s=ls.get('sd-'+id);
-  g={id,d,given:[...d.puzzle].map(Number),sol:d.solution,vals:s?.vals||[...d.puzzle].map(Number),notes:s?.notes||Array(81).fill(0),hist:s?.hist||[],elapsed:s?.elapsed||0,sel:s?.sel??d.puzzle.indexOf('0'),noteMode:false,paused:false,done:!!myRes[id]};
+  const G=geo(vOf(d),d.layout);
+  g={id,d,G,given:[...d.puzzle].map(Number),sol:d.solution,vals:s?.vals||[...d.puzzle].map(Number),notes:s?.notes||Array(G.N).fill(0),hist:s?.hist||[],elapsed:s?.elapsed||0,sel:s?.sel??d.puzzle.indexOf('0'),noteMode:false,paused:false,done:!!myRes[id]};
   if(g.done){openDuel(id);return}
   show('play');
 }
 const saveG=()=>g&&ls.set('sd-'+g.id,{vals:g.vals,notes:g.notes,hist:g.hist.slice(-200),elapsed:g.elapsed,sel:g.sel});
-function drawBoard(){if(!g)return;const sv=g.vals[g.sel],cnt=Array(10).fill(0);g.vals.forEach(v=>cnt[v]++);
-  $('board').innerHTML=g.vals.map((v,i)=>{const cls=['cell',g.given[i]?'g':'u'];
-    if(i===g.sel)cls.push('sel');else if(sv&&v===sv)cls.push('same');else if(g.sel>=0&&(R[i]===R[g.sel]||C[i]===C[g.sel]||B[i]===B[g.sel]))cls.push('p');
-    const inner=v?v:(g.notes[i]?'<span class="notes">'+[1,2,3,4,5,6,7,8,9].map(d=>'<span>'+(g.notes[i]&(1<<d)?d:'')+'</span>').join('')+'</span>':'');
-    return`<button class="${cls.join(' ')}" data-i="${i}" aria-label="Række ${R[i]+1}, kolonne ${C[i]+1}${v?', '+v:''}">${inner}</button>`}).join('')+(g.paused?'<div class="paused"><div><h3>Pause</h3><p class="muted">Tiden står stille.</p><button class="pri" id="resume">Fortsæt</button></div></div>':'');
-  $('pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}" ${cnt[d]>=9&&!g.noteMode?'disabled':''} aria-label="${d}">${d}</button>`).join('');
+function drawBoard(){if(!g)return;const G=g.G,n=G.n,sv=g.vals[g.sel],cnt=Array(10).fill(0);g.vals.forEach(v=>cnt[v]++);
+  const bd=$('board');bd.style.setProperty('--n',n);bd.style.setProperty('--nc',n===4?2:3);bd.className='board'+(G.diag.size?' isdiag':'');
+  const ds=[...Array(n).keys()].map(k=>k+1);
+  bd.innerHTML=g.vals.map((v,i)=>{const r=i/n|0,c=i%n,cls=['cell',g.given[i]?'g':'u'];
+    if(c<n-1&&G.reg[i]!==G.reg[i+1])cls.push('br');if(c===n-1)cls.push('lc');if(r<n-1&&G.reg[i]!==G.reg[i+n])cls.push('bb');if(r===n-1)cls.push('lr');if(G.diag.size&&r===c)cls.push('d1');if(G.diag.size&&r+c===n-1)cls.push('d2');
+    if(i===g.sel)cls.push('sel');else if(sv&&v===sv)cls.push('same');else if(g.sel>=0&&G.peers[g.sel].has(i))cls.push('p');
+    const inner=v?v:(g.notes[i]?'<span class="notes">'+ds.map(d=>'<span>'+(g.notes[i]&(1<<d)?d:'')+'</span>').join('')+'</span>':'');
+    return`<button class="${cls.join(' ')}" data-i="${i}" aria-label="Række ${r+1}, kolonne ${c+1}${v?', '+v:''}">${inner}</button>`}).join('')+(g.paused?'<div class="paused"><div><h3>Pause</h3><p class="muted">Tiden står stille.</p><button class="pri" id="resume">Fortsæt</button></div></div>':'');
+  $('pad').style.setProperty('--n',n);
+  $('pad').innerHTML=ds.map(d=>`<button data-d="${d}" ${cnt[d]>=n&&!g.noteMode?'disabled':''} aria-label="${d}">${d}</button>`).join('');
   $('notebtn').setAttribute('aria-pressed',g.noteMode);$('pausebtn').textContent=g.paused?'Fortsæt':'Pause';
-  $('playinfo').textContent=DN[g.d.diff]+(g.d.members.length>1?' · '+g.d.members.length+' spillere':' · solo');
+  $('playinfo').textContent=VS[vOf(g.d)]+' · '+DN[g.d.diff]+(g.d.members.length>1?' · '+g.d.members.length+' spillere':' · solo');
   $('timer').textContent=fmt(g.elapsed);
   const r=$('resume');if(r)r.onclick=()=>{g.paused=false;drawBoard()}}
 function change(list){g.hist.push(list.map(i=>({i,v:g.vals[i],n:g.notes[i]})))}
 function input(d){if(!g||g.done||g.paused||g.sel<0||g.given[g.sel])return;const i=g.sel;
   if(g.noteMode){if(g.vals[i])return;change([i]);g.notes[i]^=1<<d}
-  else{if(g.vals[i]===d)return;const ps=PEERS[i].filter(p=>!g.vals[p]&&g.notes[p]&(1<<d));change([i,...ps]);g.vals[i]=d;g.notes[i]=0;ps.forEach(p=>g.notes[p]&=~(1<<d))}
+  else{if(g.vals[i]===d)return;const ps=[...g.G.peers[i]].filter(p=>!g.vals[p]&&g.notes[p]&(1<<d));change([i,...ps]);g.vals[i]=d;g.notes[i]=0;ps.forEach(p=>g.notes[p]&=~(1<<d))}
   saveG();drawBoard();check()}
 function erase(){if(!g||g.done||g.paused)return;const i=g.sel;if(i<0||g.given[i]||(!g.vals[i]&&!g.notes[i]))return;change([i]);g.vals[i]=0;g.notes[i]=0;saveG();drawBoard()}
 function undo(){if(!g||g.done||g.paused)return;const h=g.hist.pop();if(!h)return;for(const c of h.slice().reverse()){g.vals[c.i]=c.v;g.notes[c.i]=c.n}g.sel=h[0].i;saveG();drawBoard()}
 async function check(){if(g.vals.includes(0))return;
   if(g.vals.join('')!==g.sol){toast('Brættet er fyldt, men der er en fejl et sted');return}
   g.done=true;const ms=Math.round(g.elapsed),id=g.id,d=g.d;
-  const r={duel:id,uid:me,ms,diff:d.diff,at:Date.now(),day:today(),size:d.members.length};
+  const r={duel:id,uid:me,ms,diff:d.diff,variant:vOf(d),at:Date.now(),day:today(),size:d.members.length};
   myRes[id]=r;(duelRes[id]=duelRes[id]||{})[me]=ms;
-  try{ok(await sb.from('results').insert({duel:id,uid:me,ms,diff:d.diff,created_at:r.at,day:r.day,size:r.size}))}catch(e){toast('Tiden kunne ikke gemmes: '+err(e))}
+  try{ok(await sb.from('results').insert({duel:id,uid:me,ms,diff:d.diff,variant:r.variant,created_at:r.at,day:r.day,size:r.size}))}catch(e){toast('Tiden kunne ikke gemmes: '+err(e))}
   ls.set('sd-'+id,null);openDuel(id)}
 $('board').onclick=e=>{const c=e.target.closest('.cell');if(c&&g&&!g.paused){g.sel=+c.dataset.i;drawBoard()}};
 let drag=null,skipClick=false;const LIFT=44;
@@ -333,12 +367,12 @@ $('pausebtn').onclick=()=>{g.paused=!g.paused;drawBoard()};
 $('restartbtn').onclick=()=>{if(!g||g.done)return;$('confirm').hidden=false;$('cno').focus()};
 $('cno').onclick=()=>{$('confirm').hidden=true};
 $('confirm').onclick=e=>{if(e.target.id==='confirm')$('confirm').hidden=true};
-$('cyes').onclick=()=>{$('confirm').hidden=true;if(!g||g.done)return;g.vals=g.given.slice();g.notes=Array(81).fill(0);g.hist=[];g.noteMode=false;g.paused=false;g.sel=g.given.indexOf(0);saveG();drawBoard();toast('Brættet er nulstillet')};
+$('cyes').onclick=()=>{$('confirm').hidden=true;if(!g||g.done)return;g.vals=g.given.slice();g.notes=Array(g.G.N).fill(0);g.hist=[];g.noteMode=false;g.paused=false;g.sel=g.given.indexOf(0);saveG();drawBoard();toast('Brættet er nulstillet')};
 $('backbtn').onclick=()=>{saveG();show('home')};
 document.addEventListener('keydown',e=>{if(!$('confirm').hidden){if(e.key==='Escape')$('confirm').hidden=true;return}if(view!=='play'||!g||e.target.tagName==='INPUT')return;const k=e.key;
-  if(/^[1-9]$/.test(k))input(+k);else if(k==='Backspace'||k==='Delete'||k==='0')erase();
+  if(/^[1-9]$/.test(k)&&+k<=g.G.n)input(+k);else if(k==='Backspace'||k==='Delete'||k==='0')erase();
   else if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='z')undo();else if(k==='n'||k==='N'){g.noteMode=!g.noteMode;drawBoard()}
-  else if(k.startsWith('Arrow')){const s=Math.max(0,g.sel),r=R[s],c=C[s];const m={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[k];g.sel=((r+m[0]+9)%9)*9+(c+m[1]+9)%9;drawBoard()}else return;e.preventDefault()});
+  else if(k.startsWith('Arrow')){const n=g.G.n,s=Math.max(0,g.sel),r=s/n|0,c=s%n;const m={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[k];g.sel=((r+m[0]+n)%n)*n+(c+m[1]+n)%n;drawBoard()}else return;e.preventDefault()});
 let last=performance.now(),tick=0;
 setInterval(()=>{const n=performance.now(),dt=n-last;last=n;if(view==='play'&&g&&!g.done&&!g.paused&&!document.hidden){g.elapsed+=dt;$('timer').textContent=fmt(g.elapsed);if(++tick%8===0)saveG()}},250);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&g&&view==='play'&&!g.done){g.paused=true;saveG();drawBoard()}});
@@ -351,20 +385,21 @@ async function openDuel(id){curDuel=id;setHash('duel-'+id);
   try{const rows=ok(await sb.from('results').select('uid,ms').eq('duel',id));const m=duelRes[id]=duelRes[id]||{};rows.forEach(r=>m[r.uid]=r.ms)}catch(e){}
   (duels[id]?.members||[]).forEach(loadNick);show('duel')}
 function drawDuel(){const id=curDuel,d=duels[id];if(!d)return;const{done,pending}=standings(id);
-  $('dinfo').textContent=DN[d.diff]+' · '+new Date(d.at).toLocaleDateString('da-DK',{day:'numeric',month:'short'});
+  $('dinfo').textContent=VS[vOf(d)]+' · '+DN[d.diff]+' · '+new Date(d.at).toLocaleDateString('da-DK',{day:'numeric',month:'short'});
   const mine=done.findIndex(x=>x[0]===me);
   $('dtitle').textContent=mine<0?'Du har ikke spillet endnu':pending.length?'Du ligger nr. '+(mine+1)+' indtil videre':mine===0&&done.length>1?'Du vandt!':done.length>1?'Du blev nr. '+(mine+1):'Løst på '+fmt(done[0]?.[1]);
   $('podium').innerHTML=done.map(([u,ms],k)=>`<div class="place${k===0&&done.length>1?' first':''}"><b class="n">${k+1}</b><span>${esc(name(u))}</span><span class="t">${fmt(ms)}</span></div>`).join('')+pending.map(u=>`<div class="place"><b class="n muted">–</b><span>${esc(name(u))}</span><span class="muted small">spiller endnu ikke færdig</span></div>`).join('');
   $('dact').innerHTML=(mine<0?'<button class="pri" id="dplay">Spil nu</button>':'')+'<button id="drev">Revanche</button>';
   const p=$('dplay');if(p)p.onclick=()=>openPlay(id);
-  $('drev').onclick=()=>newDuel(d.diff,d.members);
+  $('drev').onclick=()=>newDuel(d.diff,d.members,vOf(d));
   $('dcode').textContent=id}
 $('duelback').onclick=()=>show('home');$('copycode').onclick=()=>copy(link(curDuel));
-if(navigator.share){$('sharebtn').hidden=false;$('sharebtn').onclick=()=>navigator.share({title:'Sudoku-duel',text:'Kan du slå min tid? '+DN[duels[curDuel]?.diff||'let']+' Sudoku',url:link(curDuel)}).catch(()=>{})}
+if(navigator.share){$('sharebtn').hidden=false;$('sharebtn').onclick=()=>navigator.share({title:'Sudoku-duel',text:'Kan du slå min tid? '+VN[vOf(duels[curDuel])]+' Sudoku, '+DN[duels[curDuel]?.diff||'let'],url:link(curDuel)}).catch(()=>{})}
 
 // ---------- home ----------
 function segs(el,val,set){el.innerHTML=DIFFS.map(([k,l])=>`<button data-k="${k}" aria-pressed="${k===val}">${l}</button>`).join('');el.onclick=e=>{const k=e.target.dataset?.k;if(k){set(k);render()}}}
-function drawHome(){segs($('newdiff'),newDiff,k=>newDiff=k);
+function vchips(el,val,set){el.innerHTML=VARS.map(([k,l])=>`<button type="button" class="chip" data-v="${k}" aria-pressed="${k===val}">${l}</button>`).join('');el.onclick=e=>{const k=e.target.closest('[data-v]')?.dataset.v;if(k){set(k);render()}}}
+function drawHome(){vchips($('newvar'),newVar,k=>{newVar=k;try{localStorage.setItem('sd-var',k)}catch(e){}});segs($('newdiff'),newDiff,k=>newDiff=k);
   const fr=friends();for(const x of [...picked])if(!fr.includes(x))picked.delete(x);
   $('pick').innerHTML=fr.length?fr.map(f=>`<button class="chip" data-f="${esc(f)}" aria-pressed="${picked.has(f)}">${esc(name(f))}</button>`).join(''):'<span class="muted small">Ingen venner endnu. Tilføj dem under Venner, eller start og del koden bagefter.</span>';
   $('startbtn').textContent=picked.size?'Udfordr '+picked.size+(picked.size>1?' venner':' ven'):'Start (del koden bagefter)';
@@ -373,12 +408,12 @@ function drawHome(){segs($('newdiff'),newDiff,k=>newDiff=k);
   const row=([id,d],t)=>{const r=duelRes[id]||{},others=d.members.filter(m=>m!==me);const ppl=others.length?others.map(name).join(', '):'Solo';
     let st;if(t==='turn'){const s=ls.get('sd-'+id);st=s?'I gang · '+fmt(s.elapsed):'Ny · '+(Object.keys(r).length)+' af '+d.members.length+' færdige'}
     else{const o=Object.entries(r).sort((a,b)=>a[1]-b[1]),k=o.findIndex(x=>x[0]===me);st='Din tid '+fmt(r[me]??myRes[id]?.ms)+(o.length>1?' · nr. '+(k+1)+' af '+o.length:'')+(t==='wait'?' · venter på '+(d.members.length-o.length):'')}
-    return`<button class="duel${t==='turn'?' turn':''}" data-id="${esc(id)}" data-t="${t}"><span class="who">${esc(ppl)}</span><span class="tag">${DN[d.diff]}</span><span class="st">${esc(st)}</span></button>`};
+    return`<button class="duel${t==='turn'?' turn':''}" data-id="${esc(id)}" data-t="${t}"><span class="who">${esc(ppl)}</span><span class="tag">${VS[vOf(d)]} · ${DN[d.diff]}</span><span class="st">${esc(st)}</span></button>`};
   const sec=(h,a,t,n=99)=>a.length?`<h3 style="margin:22px 0 4px">${h}</h3><div class="list">${a.slice(0,n).map(x=>row(x,t)).join('')}</div>`:'';
   $('duels').innerHTML=(list.length?'':'<p class="muted" style="margin-top:22px">Ingen dueller endnu. Start en ovenfor.</p>')+sec('Din tur',turn,'turn')+sec('Venter på andre',wait,'wait')+sec('Afsluttet',fin,'fin',15);
   list.forEach(([,d])=>d.members.forEach(loadNick))}
 $('pick').onclick=e=>{const f=e.target.closest('.chip')?.dataset.f;if(f){picked.has(f)?picked.delete(f):picked.add(f);render()}};
-$('startbtn').onclick=()=>newDuel(newDiff,[me,...picked]);
+$('startbtn').onclick=()=>newDuel(newDiff,[me,...picked],newVar);
 $('duels').onclick=e=>{const b=e.target.closest('.duel');if(b)b.dataset.t==='turn'?openPlay(b.dataset.id):openDuel(b.dataset.id)};
 $('joinform').onsubmit=e=>{e.preventDefault();join($('joincode').value);$('joincode').value=''};
 
@@ -395,9 +430,9 @@ $('addform').onsubmit=async e=>{e.preventDefault();const c=$('addcode').value.tr
   nicks[r.id]=r.nick;befriend(r.id);$('addcode').value='';toast(r.nick+' er tilføjet')}catch(e2){toast('Kunne ikke søge: '+err(e2))}};
 
 // ---------- rank ----------
-function drawRank(){segs($('rankdiff'),rankDiff,k=>rankDiff=k);const P={};const p=u=>P[u]=P[u]||{w:0,n:0,best:null};p(me);
+function drawRank(){vchips($('rankvar'),rankVar,k=>rankVar=k);segs($('rankdiff'),rankDiff,k=>rankDiff=k);const P={};const p=u=>P[u]=P[u]||{w:0,n:0,best:null};p(me);
   for(const [id,res] of Object.entries(duelRes)){const d=duels[id];if(!d)continue;const o=Object.entries(res).sort((a,b)=>a[1]-b[1]);
-    for(const [u,ms] of o){const x=p(u);x.n++;if(d.diff===rankDiff&&(x.best==null||ms<x.best))x.best=ms}if(o.length>1)p(o[0][0]).w++}
+    for(const [u,ms] of o){const x=p(u);x.n++;if(d.diff===rankDiff&&vOf(d)===rankVar&&(x.best==null||ms<x.best))x.best=ms}if(o.length>1)p(o[0][0]).w++}
   const rows=Object.entries(P).sort((a,b)=>b[1].w-a[1].w||(a[1].best??1e15)-(b[1].best??1e15)||b[1].n-a[1].n);
   $('ranktb').innerHTML=rows.map(([u,x],k)=>`<tr class="${u===me?'me':''}"><td>${k+1}</td><td>${esc(name(u))}</td><td class="r">${x.w}</td><td class="r">${x.n}</td><td class="r t">${fmt(x.best)}</td></tr>`).join('');
   rows.forEach(([u])=>loadNick(u))}
@@ -410,10 +445,11 @@ function drawMe(){const rs=Object.values(myRes);$('mename').textContent=meDoc?.n
   let wins=0;for(const [id,res] of Object.entries(duelRes)){const o=Object.entries(res).sort((a,b)=>a[1]-b[1]);if(o.length>1&&o[0][0]===me)wins++}
   const days=rs.map(r=>r.day),stk=streakOf(days),bstk=bestStreak(days);
   $('streak').textContent=stk;$('solved').textContent=rs.length;$('wins').textContent=wins;
-  $('stattb').innerHTML=DIFFS.map(([k,l])=>{const a=rs.filter(r=>r.diff===k).map(r=>r.ms);return`<tr><td>${l}</td><td class="r">${a.length}</td><td class="r t">${fmt(a.length?Math.min(...a):null)}</td><td class="r t">${fmt(a.length?a.reduce((x,y)=>x+y,0)/a.length:null)}</td></tr>`}).join('');
+  vchips($('statvar'),statVar,k=>statVar=k);
+  $('stattb').innerHTML=DIFFS.map(([k,l])=>{const a=rs.filter(r=>r.diff===k&&vOf(r)===statVar).map(r=>r.ms);return`<tr><td>${l}</td><td class="r">${a.length}</td><td class="r t">${fmt(a.length?Math.min(...a):null)}</td><td class="r t">${fmt(a.length?a.reduce((x,y)=>x+y,0)/a.length:null)}</td></tr>`}).join('');
   const B=[['grid','Første løsning','Løs din første Sudoku',rs.length>=1],['grid','Ti på stribe','Løs 10 Sudokuer',rs.length>=10],['grid','Halvtreds','Løs 50 Sudokuer',rs.length>=50],
-    ['crown','Første sejr','Vind en duel',wins>=1],['crown','Mester','Vind 10 dueller',wins>=10],['star','Ekspert','Løs en på Ekspert',rs.some(r=>r.diff==='ekspert')],
-    ['bolt','Lynhurtig','Løs Let under 5 min',rs.some(r=>r.diff==='let'&&r.ms<3e5)],['bolt','Turbo','Løs Svær under 15 min',rs.some(r=>r.diff==='svaer'&&r.ms<9e5)],
+    ['crown','Første sejr','Vind en duel',wins>=1],['crown','Mester','Vind 10 dueller',wins>=10],['star','Ekspert','Løs en 9×9 på Ekspert',rs.some(r=>r.diff==='ekspert'&&sizeOf(vOf(r))===9)],
+    ['bolt','Lynhurtig','Løs klassisk Let under 5 min',rs.some(r=>vOf(r)==='klassisk'&&r.diff==='let'&&r.ms<3e5)],['bolt','Turbo','Løs klassisk Svær under 15 min',rs.some(r=>vOf(r)==='klassisk'&&r.diff==='svaer'&&r.ms<9e5)],['star','Alsidig','Løs alle fem varianter',VARS.every(v=>rs.some(r=>vOf(r)===v[0]))],
     ['people','Holdånd','Gennemfør en gruppeduel (3+)',rs.some(r=>r.size>=3)],['flame','Tre dage','3 dage i træk',bstk>=3],['flame','En uge','7 dage i træk',bstk>=7],['flame','En måned','30 dage i træk',bstk>=30]];
   $('badges').innerHTML=B.map(([ic,t,dsc,ok])=>`<div class="badge${ok?' got':''}"><svg viewBox="0 0 30 30" fill="currentColor" aria-hidden="true">${ICON[ic]}</svg><b>${t}</b><div class="small">${dsc}</div></div>`).join('')}
 $('logout').onclick=async()=>{await sb.auth.signOut();location.href=location.pathname};
