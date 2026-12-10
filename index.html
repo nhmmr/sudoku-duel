@@ -61,7 +61,14 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 <form id="loginform" style="display:grid;gap:10px"><input type="email" id="email" required autocomplete="email" placeholder="din@email.dk">
 <input type="password" id="pw" required minlength="6" autocomplete="current-password" placeholder="Adgangskode (mindst 6 tegn)">
 <div class="row"><button class="pri" id="loginbtn" style="flex:1">Log ind</button><button type="button" id="signupbtn" style="flex:1">Opret konto</button></div></form>
-<p id="loginerr" class="muted small"></p></div>
+<p id="loginerr" class="muted small"></p>
+<button type="button" id="forgotbtn" style="border:0;padding:0;min-height:36px;text-decoration:underline;color:var(--mute)">Glemt adgangskode?</button></div>
+</section>
+
+<section id="v-reset" hidden>
+<div class="card"><h2>Ny adgangskode</h2><p class="muted">Vælg en ny adgangskode på mindst 6 tegn.</p>
+<form id="resetform" class="row"><input type="password" id="newpw" required minlength="6" autocomplete="new-password" placeholder="Ny adgangskode" style="flex:1"><button class="pri">Gem</button></form>
+<p id="reseterr" class="muted small"></p></div>
 </section>
 
 <section id="v-onboard" hidden>
@@ -175,7 +182,7 @@ tr.me td{font-weight:700}
 <h3 style="margin-top:22px">Badges</h3>
 <div class="badges" id="badges"></div>
 <form id="renform" class="row" style="margin-top:22px"><input id="rename" maxlength="20" placeholder="Nyt kaldenavn" style="flex:1"><button>Skift navn</button></form>
-<p class="small muted" style="margin-top:22px"><span id="myemail"></span> · <button id="logout" style="min-height:36px">Log ud</button></p>
+<p class="small muted" style="margin-top:22px"><span id="myemail"></span> · <button id="chpw" style="min-height:36px">Skift adgangskode</button> <button id="logout" style="min-height:36px">Log ud</button></p>
 </section>
 </div>
 
@@ -196,7 +203,7 @@ const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('Kopieret'
 
 let sb,me,myEmail='',meDoc=null,nicks={},duels={},myRes={},duelRes={},view='load',newDiff='let',rankDiff='let',picked=new Set(),curDuel=null,g=null;
 
-const VIEWS=['load','login','onboard','home','play','duel','friends','rank','me'];
+const VIEWS=['load','login','reset','onboard','home','play','duel','friends','rank','me'];
 function show(v){view=v;for(const x of VIEWS)$('v-'+x).hidden=x!==v;$('tabs').hidden=!['home','friends','rank','me'].includes(v);
 for(const b of $('tabs').children)b.toggleAttribute('aria-current',false),b.dataset.v===v&&b.setAttribute('aria-current','page');
 if(v!=='play'&&v!=='duel'&&location.search)setHash('');
@@ -405,7 +412,9 @@ async function boot(){
   const C=window.SUDOKU_CONFIG||{};
   if(!window.supabase||!C.url||C.url.includes('DIT-PROJEKT')){$('loginerr').textContent='Appen er ikke sat op endnu (mangler Supabase-nøgler i config.js).';$('loginform').hidden=true;show('login');return}
   sb=supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(()=>show('reset'),0)});
   const {data:{session}}=await sb.auth.getSession();
+  if(session&&RECOVERY){me=session.user.id;myEmail=session.user.email||'';show('reset');return}
   if(!session){const d=pendingDuel();if(d)try{localStorage.setItem('sd-pending',d)}catch(e){}show('login');return}
   me=session.user.id;myEmail=session.user.email||'';
   let p;try{p=ok(await sb.from('players').select('*').eq('id',me).maybeSingle())}catch(e){$('loginerr').textContent='Kunne ikke hente din profil: '+err(e);show('login');return}
@@ -417,6 +426,13 @@ function go(){nicks[me]=meDoc.nick;show('home');refresh().then(route);
 const after=async r=>{if(r.error){const m=err(r.error);$('loginerr').textContent=/invalid login/i.test(m)?'Forkert e-mail eller adgangskode. Er du ny, så tryk Opret konto.':/already registered/i.test(m)?'Den e-mail har allerede en konto. Tryk Log ind.':'Fejl: '+m;return}
   if(!r.data.session){$('loginerr').textContent='Kontoen er oprettet, men Supabase kræver e-mail-bekræftelse. Tjek din mail.';return}
   const d=pendingDuel();if(d)try{localStorage.setItem('sd-pending',d)}catch(e){};location.reload()};
+const RECOVERY=/type=recovery/.test(location.hash);
+$('forgotbtn').onclick=async()=>{const email=$('email').value.trim();if(!email||!$('email').checkValidity()){$('loginerr').textContent='Skriv din e-mail i feltet først.';$('email').focus();return}
+  $('loginerr').textContent='Sender …';const r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  $('loginerr').textContent=r.error?(/rate limit/i.test(err(r.error))?'Der er sendt for mange mails lige nu. Prøv igen senere.':'Fejl: '+err(r.error)):'Tjek din mail ('+email+') og tryk på linket for at vælge en ny adgangskode.'};
+$('resetform').onsubmit=async e=>{e.preventDefault();$('reseterr').textContent='Gemmer …';const r=await sb.auth.updateUser({password:$('newpw').value});
+  if(r.error){$('reseterr').textContent='Fejl: '+err(r.error);return}$('reseterr').textContent='';toast('Adgangskoden er ændret');if(meDoc)show('home');else location.reload()};
+$('chpw').onclick=()=>{$('newpw').value='';show('reset')};
 const creds=()=>({email:$('email').value.trim(),password:$('pw').value});
 $('loginform').onsubmit=async e=>{e.preventDefault();$('loginerr').textContent='Logger ind …';after(await sb.auth.signInWithPassword(creds()))};
 $('signupbtn').onclick=async()=>{if(!$('loginform').reportValidity())return;$('loginerr').textContent='Opretter …';after(await sb.auth.signUp(creds()))};
