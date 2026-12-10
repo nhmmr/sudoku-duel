@@ -82,3 +82,8 @@ language sql security definer set search_path = public as $$
 $$;
 revoke all on function public.join_duel(text) from public, anon;
 grant execute on function public.join_duel(text) to authenticated;
+
+-- diagnose: hvem ser databasen mig som?
+create or replace function public.whoami() returns json
+language sql stable as $$ select json_build_object('role', auth.role(), 'uid', auth.uid()) $$;
+grant execute on function public.whoami() to anon, authenticated;
