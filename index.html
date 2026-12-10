@@ -106,7 +106,10 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 .cell:nth-child(9n){border-right:0}.cell:nth-child(n+73){border-bottom:0}
 .cell:nth-child(9n+3),.cell:nth-child(9n+6){border-right:2px solid var(--ink)}
 .cell:nth-child(n+19):nth-child(-n+27),.cell:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--ink)}
-.cell.g{font-weight:800}.cell.u{color:var(--pen)}
+.cell.g{font-weight:800}.cell.u{color:var(--mine,var(--pen))}
+:root[data-mine=ink]{--mine:var(--ink)}:root[data-mine=ink] .cell.u{font-weight:800}
+:root[data-mine=green]{--mine:light-dark(#137a3e,#6fd39a)}:root[data-mine=orange]{--mine:light-dark(#c25400,#ffab5e)}
+.swatch{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}
 .cell.p{background:var(--peer)}.cell.same{background:var(--hi);color:var(--hiink)}.cell.sel{background:var(--hi);color:var(--hiink);box-shadow:inset 0 0 0 3px var(--ink)}
 .notes{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);font:500 clamp(8px,2.2vw,12px)/1 Inter,sans-serif;color:var(--mute)}
 .notes span{display:grid;place-items:center}
@@ -189,6 +192,9 @@ tr.me td{font-weight:700}
 <table><thead><tr><th>Niveau</th><th class="r">Løst</th><th class="r">Bedste</th><th class="r">Snit</th></tr></thead><tbody id="stattb"></tbody></table>
 <h3 style="margin-top:22px">Badges</h3>
 <div class="badges" id="badges"></div>
+<h3 style="margin-top:22px">Indstillinger</h3>
+<p class="small muted" style="margin:4px 0 8px">Farve på de tal, du selv sætter. Gemmes på denne enhed.</p>
+<div class="seg" id="minecol"></div>
 <form id="renform" class="row" style="margin-top:22px"><input id="rename" maxlength="20" placeholder="Nyt kaldenavn" style="flex:1"><button>Skift navn</button></form>
 <p class="small muted" style="margin-top:22px"><span id="myemail"></span> · <button id="chpw" style="min-height:36px">Skift adgangskode</button> <button id="logout" style="min-height:36px">Log ud</button></p>
 </section>
@@ -411,6 +417,12 @@ function drawMe(){const rs=Object.values(myRes);$('mename').textContent=meDoc?.n
     ['people','Holdånd','Gennemfør en gruppeduel (3+)',rs.some(r=>r.size>=3)],['flame','Tre dage','3 dage i træk',bstk>=3],['flame','En uge','7 dage i træk',bstk>=7],['flame','En måned','30 dage i træk',bstk>=30]];
   $('badges').innerHTML=B.map(([ic,t,dsc,ok])=>`<div class="badge${ok?' got':''}"><svg viewBox="0 0 30 30" fill="currentColor" aria-hidden="true">${ICON[ic]}</svg><b>${t}</b><div class="small">${dsc}</div></div>`).join('')}
 $('logout').onclick=async()=>{await sb.auth.signOut();location.href=location.pathname};
+const MINE=[['pen','Blå','var(--pen)'],['ink','Som de faste','var(--ink)'],['green','Grøn','light-dark(#137a3e,#6fd39a)'],['orange','Orange','light-dark(#c25400,#ffab5e)']];
+let mine='pen';try{mine=localStorage.getItem('sd-mine')||'pen'}catch(e){}
+const applyMine=()=>{if(mine==='pen')delete document.documentElement.dataset.mine;else document.documentElement.dataset.mine=mine;
+  $('minecol').innerHTML=MINE.map(([k,l,c])=>`<button data-m="${k}" aria-pressed="${k===mine}"><span class="swatch" style="background:${c}"></span>${l}</button>`).join('')};
+$('minecol').onclick=e=>{const b=e.target.closest('button');if(!b)return;mine=b.dataset.m;try{localStorage.setItem('sd-mine',mine)}catch(e){}applyMine()};
+applyMine();
 $('renform').onsubmit=e=>{e.preventDefault();const n=$('rename').value.trim();if(n){saveMe(()=>({nick:n}));$('rename').value='';toast('Navn ændret')}};
 
 function render(){if(view==='home')drawHome();else if(view==='play')drawBoard();else if(view==='duel')drawDuel();else if(view==='friends')drawFriends();else if(view==='rank')drawRank();else if(view==='me')drawMe();
