@@ -149,7 +149,9 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 <h2 id="dtitle"></h2>
 <div class="podium" id="podium"></div>
 <div class="row" id="dact"></div>
-<div class="card"><h3>Inviter flere</h3><p class="small muted" style="margin:6px 0 10px">Send linket til dem, du vil udfordre. De logger ind med deres e-mail og lander direkte i duellen. Koden virker også i feltet "Har du en duel-kode?".</p>
+<div class="card" id="dfrcard"><h3>Udfordr venner på samme bræt</h3><p class="small muted" style="margin:6px 0 10px">De får duellen under "Din tur" og kan prøve at slå tiderne her.</p>
+<div class="chips" id="dpick"></div><button class="pri" id="dinvite" style="width:100%;margin-top:12px" hidden></button></div>
+<div class="card"><h3>Inviter med link</h3><p class="small muted" style="margin:6px 0 10px">Send linket til dem, du vil udfordre. De logger ind eller opretter en konto og lander direkte i duellen. Koden virker også i feltet "Har du en duel-kode?".</p>
 <div class="row"><code id="dcode" class="timer" style="font-size:22px"></code><button id="copycode" class="pri">Kopiér link</button><button id="sharebtn" hidden>Del …</button></div></div>
 </section>
 
@@ -394,7 +396,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&g&&view===
 // ---------- duel view ----------
 function standings(id){const d=duels[id],res=duelRes[id]||{};const done=Object.entries(res).sort((a,b)=>a[1]-b[1]);
   const pending=(d?.members||[]).filter(m=>res[m]==null);return{done,pending}}
-async function openDuel(id){curDuel=id;setHash('duel-'+id);
+async function openDuel(id){if(curDuel!==id)dPicked=new Set();curDuel=id;setHash('duel-'+id);
   if(!duels[id]){const d=await getDuel(id).catch(()=>null);if(d)duels[id]=d}
   try{const rows=ok(await sb.from('results').select('uid,ms').eq('duel',id));const m=duelRes[id]=duelRes[id]||{};rows.forEach(r=>m[r.uid]=r.ms)}catch(e){}
   (duels[id]?.members||[]).forEach(loadNick);show('duel')}
@@ -407,7 +409,15 @@ function drawDuel(){const id=curDuel,d=duels[id];if(!d)return;const{done,pending
   const lv=$('dleave');if(lv)lv.onclick=()=>leave(id);
   const p=$('dplay');if(p)p.onclick=()=>openPlay(id);
   $('drev').onclick=()=>newDuel(d.diff,d.members,vOf(d));
+  const cand=friends().filter(f=>!d.members.includes(f));for(const x of [...dPicked])if(!cand.includes(x))dPicked.delete(x);
+  $('dpick').innerHTML=cand.length?cand.map(f=>`<button class="chip" data-f="${esc(f)}" aria-pressed="${dPicked.has(f)}">${esc(name(f))}</button>`).join(''):`<span class="muted small">${friends().length?'Alle dine venner er allerede med.':'Ingen venner endnu. Tilføj dem under Venner.'}</span>`;
+  $('dinvite').hidden=!dPicked.size;$('dinvite').textContent='Udfordr '+dPicked.size+(dPicked.size>1?' venner':' ven');cand.forEach(loadNick);
   $('dcode').textContent=id}
+let dPicked=new Set();
+$('dpick').onclick=e=>{const f=e.target.closest('.chip')?.dataset.f;if(f){dPicked.has(f)?dPicked.delete(f):dPicked.add(f);render()}};
+$('dinvite').onclick=async()=>{const id=curDuel,add=[...dPicked];if(!id||!add.length)return;$('dinvite').disabled=true;
+  try{ok(await sb.rpc('invite_to_duel',{duel_id:id,uids:add}));const d=duels[id];if(d)d.members=[...new Set([...d.members,...add])];dPicked.clear();toast(add.length>1?'Dine venner er udfordret':add.map(name)[0]+' er udfordret');render()}
+  catch(e){toast('Kunne ikke udfordre: '+err(e))}finally{$('dinvite').disabled=false}};
 $('duelback').onclick=()=>show('home');$('copycode').onclick=()=>copy(link(curDuel));
 if(navigator.share){$('sharebtn').hidden=false;$('sharebtn').onclick=()=>navigator.share({title:'Sudoku-duel',text:'Kan du slå min tid? '+VN[vOf(duels[curDuel])]+' Sudoku, '+DN[duels[curDuel]?.diff||'let'],url:link(curDuel)}).catch(()=>{})}
 
