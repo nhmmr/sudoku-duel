@@ -113,7 +113,10 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 :root[data-mine=ink]{--mine:var(--ink)}:root[data-mine=ink] .cell.u{font-weight:800}
 :root[data-mine=green]{--mine:var(--green)}:root[data-mine=orange]{--mine:var(--orange)}
 .swatch{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}
-.cell.p{background-color:var(--peer)}.cell.same{background-color:var(--hi);color:var(--hiink)}.cell.sel{background-color:var(--hi);color:var(--hiink);box-shadow:inset 0 0 0 3px var(--ink)}
+.cell.p{background-color:var(--peer)}.cell.same{background-color:var(--hi);color:var(--hiink)}.cell.sel{background-color:var(--hi);color:var(--hiink)}
+.cell.sel::after{content:'';position:absolute;inset:3px;border:2px solid var(--ink);border-radius:4px;pointer-events:none}
+.cell.rg{--st:0px;--sr:0px;--sb:0px;--sl:0px;box-shadow:inset 0 var(--st) 0 var(--pen),inset calc(-1*var(--sr)) 0 0 var(--pen),inset 0 calc(-1*var(--sb)) 0 var(--pen),inset var(--sl) 0 0 var(--pen)}
+.cell.rt{--st:3px}.cell.rr{--sr:3px}.cell.rb{--sb:3px}.cell.rl{--sl:3px}
 .notes{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(var(--nc),1fr);font:500 calc(min(528px,100vw - 38px) / var(--n) * .2)/1 Inter,sans-serif;color:var(--mute)}
 .notes span{display:grid;place-items:center}
 .paused{position:absolute;inset:0;background:var(--bg);display:grid;place-items:center;z-index:2;text-align:center}
@@ -329,6 +332,7 @@ function drawBoard(){if(!g)return;const G=g.G,n=G.n,sv=g.vals[g.sel],cnt=Array(1
   const ds=[...Array(n).keys()].map(k=>k+1);
   bd.innerHTML=g.vals.map((v,i)=>{const r=i/n|0,c=i%n,cls=['cell',g.given[i]?'g':'u'];
     if(c<n-1&&G.reg[i]!==G.reg[i+1])cls.push('br');if(c===n-1)cls.push('lc');if(r<n-1&&G.reg[i]!==G.reg[i+n])cls.push('bb');if(r===n-1)cls.push('lr');if(G.diag.size&&r===c)cls.push('d1');if(G.diag.size&&r+c===n-1)cls.push('d2');
+    if(g.sel>=0&&G.reg[i]===G.reg[g.sel]){cls.push('rg');const k=G.reg[i];if(r===0||G.reg[i-n]!==k)cls.push('rt');if(c===n-1||G.reg[i+1]!==k)cls.push('rr');if(r===n-1||G.reg[i+n]!==k)cls.push('rb');if(c===0||G.reg[i-1]!==k)cls.push('rl')}
     if(i===g.sel)cls.push('sel');else if(sv&&v===sv)cls.push('same');else if(g.sel>=0&&G.peers[g.sel].has(i))cls.push('p');
     const inner=v?v:(g.notes[i]?'<span class="notes">'+ds.map(d=>'<span>'+(g.notes[i]&(1<<d)?d:'')+'</span>').join('')+'</span>':'');
     return`<button class="${cls.join(' ')}" data-i="${i}" aria-label="Række ${r+1}, kolonne ${c+1}${v?', '+v:''}">${inner}</button>`}).join('')+(g.paused?'<div class="paused"><div><h3>Pause</h3><p class="muted">Tiden står stille.</p><button class="pri" id="resume">Fortsæt</button></div></div>':'');
