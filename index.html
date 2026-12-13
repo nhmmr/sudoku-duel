@@ -143,6 +143,7 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 
 <style>
 .podium{display:grid;gap:8px;margin:14px 0}
+.addf{min-height:32px;padding:0 10px;font-size:13px;border-radius:99px;margin-left:6px;vertical-align:middle;color:inherit;background:transparent}
 .place{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--soft)}
 .place.first{background:var(--hi);color:var(--hiink)}
 .place b.n{font:800 22px Archivo,sans-serif}
@@ -408,7 +409,8 @@ function drawDuel(){const id=curDuel,d=duels[id];if(!d)return;const{done,pending
   $('dinfo').textContent=VS[vOf(d)]+' · '+DN[d.diff]+' · '+new Date(d.at).toLocaleDateString('da-DK',{day:'numeric',month:'short'});
   const mine=done.findIndex(x=>x[0]===me);
   $('dtitle').textContent=mine<0?'Du har ikke spillet endnu':pending.length?'Du ligger nr. '+(mine+1)+' indtil videre':mine===0&&done.length>1?'Du vandt!':done.length>1?'Du blev nr. '+(mine+1):'Løst på '+fmt(done[0]?.[1]);
-  $('podium').innerHTML=done.map(([u,ms],k)=>`<div class="place${k===0&&done.length>1?' first':''}"><b class="n">${k+1}</b><span>${esc(name(u))}</span><span class="t">${fmt(ms)}</span></div>`).join('')+pending.map(u=>`<div class="place"><b class="n muted">–</b><span>${esc(name(u))}</span><span class="muted small">spiller endnu ikke færdig</span></div>`).join('');
+  const addB=u=>u!==me&&!friends().includes(u)?` <button class="addf" data-add="${esc(u)}">+ Tilføj ven</button>`:'';
+  $('podium').innerHTML=done.map(([u,ms],k)=>`<div class="place${k===0&&done.length>1?' first':''}"><b class="n">${k+1}</b><span>${esc(name(u))}${addB(u)}</span><span class="t">${fmt(ms)}</span></div>`).join('')+pending.map(u=>`<div class="place"><b class="n muted">–</b><span>${esc(name(u))}${addB(u)}</span><span class="muted small">spiller endnu ikke færdig</span></div>`).join('');
   $('dact').innerHTML=(mine<0?'<button class="pri" id="dplay">Spil nu</button>':'')+'<button id="drev">Revanche</button>'+(mine<0?`<button id="dleave" style="color:#c0362c">${d.by!==me&&!ls.get('sd-'+id)?'Afvis':'Slet'}</button>`:'');
   const lv=$('dleave');if(lv)lv.onclick=()=>leave(id);
   const p=$('dplay');if(p)p.onclick=()=>openPlay(id);
@@ -422,6 +424,7 @@ $('dpick').onclick=e=>{const f=e.target.closest('.chip')?.dataset.f;if(f){dPicke
 $('dinvite').onclick=async()=>{const id=curDuel,add=[...dPicked];if(!id||!add.length)return;$('dinvite').disabled=true;
   try{ok(await sb.rpc('invite_to_duel',{duel_id:id,uids:add}));const d=duels[id];if(d)d.members=[...new Set([...d.members,...add])];dPicked.clear();toast(add.length>1?'Dine venner er udfordret':add.map(name)[0]+' er udfordret');render()}
   catch(e){toast('Kunne ikke udfordre: '+err(e))}finally{$('dinvite').disabled=false}};
+$('podium').onclick=e=>{const u=e.target.closest('[data-add]')?.dataset.add;if(u){befriend(u);toast(name(u)+' er tilføjet som ven');render()}};
 $('duelback').onclick=()=>show('home');$('copycode').onclick=()=>copy(link(curDuel));
 if(navigator.share){$('sharebtn').hidden=false;$('sharebtn').onclick=()=>navigator.share({title:'Sudoku-duel',text:'Kan du slå min tid? '+VN[vOf(duels[curDuel])]+' Sudoku, '+DN[duels[curDuel]?.diff||'let'],url:link(curDuel)}).catch(()=>{})}
 
