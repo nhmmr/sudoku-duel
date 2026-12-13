@@ -213,6 +213,7 @@ tr.me td{font-weight:700}
 
 <nav class="tabs" id="tabs" hidden><button data-v="home">Spil</button><button data-v="friends">Venner</button><button data-v="rank">Rangliste</button><button data-v="me">Mig</button></nav>
 <div id="confirm" class="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="ctitle"><h3 id="ctitle"></h3><p id="ctext"></p><div class="row"><button id="cno" style="flex:1"></button><button id="cyes" class="pri" style="flex:1"></button></div></div></div>
+<button id="newver" hidden style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:40;background:var(--pen);color:#fff;border:0;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3)">Ny version af appen – tryk for at opdatere</button>
 <div id="toast" role="status"></div>
 <script>
 {
@@ -526,6 +527,12 @@ async function boot(){
   let p;try{p=ok(await sb.from('players').select('*').eq('id',me).maybeSingle())}catch(e){$('loginerr').textContent='Kunne ikke hente din profil: '+err(e);show('login');return}
   if(p){meDoc=p;go()}else{$('nick').value=(myEmail.split('@')[0]||'').slice(0,20);show('onboard')}
 }
+let verBase=null;
+async function checkVersion(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;
+  if(verBase===null)verBase=h;else if(h!==verBase&&!(view==='play'&&g&&!g.done))$('newver').hidden=false;else if(h!==verBase)$('newver').dataset.pending='1'}catch(e){}}
+$('newver').onclick=()=>{saveG();location.reload()};
+checkVersion();setInterval(()=>{if(!document.hidden)checkVersion()},5*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 function go(){nicks[me]=meDoc.nick;show('home');refresh().then(route);
   setInterval(()=>{if(!document.hidden&&view!=='play')refresh()},20000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view!=='play')refresh()})}
