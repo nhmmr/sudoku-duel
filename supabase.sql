@@ -136,3 +136,6 @@ begin
 end $$;
 revoke all on function public.invite_to_duel(text, uuid[]) from public, anon;
 grant execute on function public.invite_to_duel(text, uuid[]) to authenticated;
+-- Sudoku-duel: man kan skjule gamle dueller fra sin liste.
+-- Kør i Supabase > SQL Editor. Kan køres flere gange.
+alter table public.players add column if not exists hidden text[] not null default '{}';

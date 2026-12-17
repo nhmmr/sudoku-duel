@@ -80,7 +80,7 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 
 <style>
 .list{display:grid;gap:8px;margin:8px 0 0}
-.drow{display:flex;gap:8px;align-items:stretch}.drow .duel{flex:1}.dx{flex:none;padding:0 12px;font-size:14px;color:#c0362c}
+.drow{display:flex;gap:8px;align-items:stretch}.drow .duel{flex:1}.dx{flex:none;padding:0 12px;font-size:14px;color:#c0362c}.dx.dh{color:var(--mute)}
 .duel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;text-align:left;padding:12px 14px;height:auto;width:100%;border-radius:14px}
 .duel .who{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .duel .st{font-size:14px;color:var(--mute)}
@@ -445,19 +445,23 @@ function drawHome(){vchips($('newvar'),newVar,k=>{newVar=k;try{localStorage.setI
   $('pick').innerHTML=fr.length?fr.map(f=>`<button class="chip" data-f="${esc(f)}" aria-pressed="${picked.has(f)}">${esc(name(f))}</button>`).join(''):'<span class="muted small">Ingen venner endnu. Tilføj dem under Venner, eller start og del koden bagefter.</span>';
   $('startbtn').textContent=picked.size?'Udfordr '+picked.size+(picked.size>1?' venner':' ven'):'Start (del koden bagefter)';
   drawDaily();
-  const list=Object.entries(duels).filter(([id])=>!isDaily(id)).sort((a,b)=>b[1].at-a[1].at),turn=[],wait=[],fin=[];
+  const hid=new Set(meDoc?.hidden||[]);const list=Object.entries(duels).filter(([id])=>!isDaily(id)&&!hid.has(id)).sort((a,b)=>b[1].at-a[1].at),turn=[],wait=[],fin=[];
   for(const [id,d] of list){const r=duelRes[id]||{};const mineDone=myRes[id]||r[me]!=null;const all=d.members.every(m=>r[m]!=null);(mineDone?(all?fin:wait):turn).push([id,d])}
   const row=([id,d],t)=>{const r=duelRes[id]||{},others=d.members.filter(m=>m!==me);const ppl=others.length?others.map(name).join(', '):'Solo';
     let st;if(t==='turn'){const s=ls.get('sd-'+id);st=s?'I gang · '+fmt(s.elapsed):'Ny · '+(Object.keys(r).length)+' af '+d.members.length+' færdige'}
     else{const o=Object.entries(r).sort((a,b)=>a[1]-b[1]),k=o.findIndex(x=>x[0]===me);st='Din tid '+fmt(r[me]??myRes[id]?.ms)+(o.length>1?' · nr. '+(k+1)+' af '+o.length:'')+(t==='wait'?' · venter på '+(d.members.length-o.length):'')}
-    const act=t==='turn'?`<button class="dx" data-x="${esc(id)}">${d.by!==me&&!ls.get('sd-'+id)?'Afvis':'Slet'}</button>`:'';
+    const act=t==='turn'?`<button class="dx" data-x="${esc(id)}">${d.by!==me&&!ls.get('sd-'+id)?'Afvis':'Slet'}</button>`:`<button class="dx dh" data-h="${esc(id)}">Skjul</button>`;
     return`<div class="drow"><button class="duel${t==='turn'?' turn':''}" data-id="${esc(id)}" data-t="${t}"><span class="who">${esc(ppl)}</span><span class="tag">${VS[vOf(d)]} · ${DN[d.diff]}</span><span class="st">${esc(st)}</span></button>${act}</div>`};
-  const sec=(h,a,t,n=99)=>a.length?`<h3 style="margin:22px 0 4px">${h}</h3><div class="list">${a.slice(0,n).map(x=>row(x,t)).join('')}</div>`:'';
+  const sec=(h,a,t,n=99)=>a.length?`<div class="row" style="justify-content:space-between;margin:22px 0 4px"><h3>${h}</h3>${t==='fin'&&a.length>1?'<button id="hideall" class="dx dh" style="min-height:36px">Skjul alle</button>':''}</div><div class="list">${a.slice(0,n).map(x=>row(x,t)).join('')}</div>`:'';
   $('duels').innerHTML=(list.length?'':'<p class="muted" style="margin-top:22px">Ingen dueller endnu. Start en ovenfor.</p>')+sec('Din tur',turn,'turn')+sec('Venter på andre',wait,'wait')+sec('Afsluttet',fin,'fin',15);
   list.forEach(([,d])=>d.members.forEach(loadNick))}
 $('pick').onclick=e=>{const f=e.target.closest('.chip')?.dataset.f;if(f){picked.has(f)?picked.delete(f):picked.add(f);render()}};
 $('startbtn').onclick=()=>newDuel(newDiff,[me,...picked],newVar);
-$('duels').onclick=e=>{const x=e.target.closest('.dx');if(x){leave(x.dataset.x);return}const b=e.target.closest('.duel');if(b)b.dataset.t==='turn'?openPlay(b.dataset.id):openDuel(b.dataset.id)};
+const hideDuels=ids=>saveMe(m=>({hidden:[...new Set([...(m?.hidden||[]),...ids])].slice(-500)}));
+$('duels').onclick=async e=>{if(e.target.id==='hideall'){const ids=Object.entries(duels).filter(([id,d])=>!isDaily(id)&&d.members.every(m=>(duelRes[id]||{})[m]!=null));
+    if(await ask('Skjul alle afsluttede?','De '+ids.length+' afsluttede dueller forsvinder fra listen. Tiderne tæller stadig med i statistik og rangliste.','Ja, skjul'))hideDuels(ids.map(x=>x[0]));return}
+  const h=e.target.closest('[data-h]');if(h){hideDuels([h.dataset.h]);toast('Duellen er skjult');return}
+  const x=e.target.closest('.dx');if(x){leave(x.dataset.x);return}const b=e.target.closest('.duel');if(b)b.dataset.t==='turn'?openPlay(b.dataset.id):openDuel(b.dataset.id)};
 $('joinform').onsubmit=e=>{e.preventDefault();join($('joincode').value);$('joincode').value=''};
 
 // ---------- friends ----------
