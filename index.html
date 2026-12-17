@@ -80,7 +80,11 @@ nav.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:i
 
 <style>
 .list{display:grid;gap:8px;margin:8px 0 0}
-.drow{display:flex;gap:8px;align-items:stretch}.drow .duel{flex:1}.dx{flex:none;padding:0 12px;font-size:14px;color:#c0362c}.dx.dh{color:var(--mute)}
+.drow{display:flex;gap:8px;align-items:stretch}.drow .duel{flex:1}#selbar:not([hidden])~#toast{bottom:150px}
+.selbar{position:fixed;left:0;right:0;bottom:62px;z-index:6;display:flex;gap:8px;align-items:center;padding:10px max(16px,calc(50vw - 264px));background:var(--bg);border-top:1.5px solid var(--line)}.selbar span{flex:1;font-weight:600}
+.pickable .box{display:inline-block;width:20px;height:20px;border:2px solid var(--mute);border-radius:6px;margin-right:10px;vertical-align:-4px}
+.picked{border-color:var(--pen);border-width:2px}.picked .box{background:var(--pen);border-color:var(--pen);box-shadow:inset 0 0 0 3px var(--bg)}
+.dx{flex:none;padding:0 12px;font-size:14px;color:#c0362c}.dx.dh{color:var(--mute)}
 .duel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;text-align:left;padding:12px 14px;height:auto;width:100%;border-radius:14px}
 .duel .who{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .duel .st{font-size:14px;color:var(--mute)}
@@ -214,6 +218,7 @@ tr.me td{font-weight:700}
 </section>
 </div>
 
+<div id="selbar" hidden class="selbar"><span id="selcount">0 valgt</span><button id="selcancel">Annuller</button><button id="selhide" class="pri">Skjul valgte</button></div>
 <nav class="tabs" id="tabs" hidden><button data-v="home">Spil</button><button data-v="friends">Venner</button><button data-v="rank">Rangliste</button><button data-v="me">Mig</button></nav>
 <div id="confirm" class="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="ctitle"><h3 id="ctitle"></h3><p id="ctext"></p><div class="row"><button id="cno" style="flex:1"></button><button id="cyes" class="pri" style="flex:1"></button></div></div></div>
 <button id="newver" hidden style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:40;background:var(--pen);color:#fff;border:0;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3)">Ny version af appen – tryk for at opdatere</button>
@@ -235,7 +240,7 @@ let newVar='klassisk',rankVar='klassisk',statVar='klassisk';try{newVar=localStor
 let sb,me,myEmail='',meDoc=null,nicks={},duels={},myRes={},duelRes={},view='load',newDiff='let',rankDiff='let',picked=new Set(),curDuel=null,g=null;
 
 const VIEWS=['load','login','reset','onboard','home','play','duel','friends','rank','me'];
-function show(v){view=v;for(const x of VIEWS)$('v-'+x).hidden=x!==v;$('tabs').hidden=!['home','friends','rank','me'].includes(v);
+function show(v){view=v;if(v!=='home'&&selMode){selMode=false;selIds.clear()}$('selbar').hidden=!(v==='home'&&selMode);for(const x of VIEWS)$('v-'+x).hidden=x!==v;$('tabs').hidden=!['home','friends','rank','me'].includes(v);
 for(const b of $('tabs').children)b.toggleAttribute('aria-current',false),b.dataset.v===v&&b.setAttribute('aria-current','page');
 if(v!=='play'&&v!=='duel'&&location.search)setHash('');
 render();window.scrollTo(0,0)}
@@ -451,14 +456,26 @@ function drawHome(){vchips($('newvar'),newVar,k=>{newVar=k;try{localStorage.setI
     let st;if(t==='turn'){const s=ls.get('sd-'+id);st=s?'I gang · '+fmt(s.elapsed):'Ny · '+(Object.keys(r).length)+' af '+d.members.length+' færdige'}
     else{const o=Object.entries(r).sort((a,b)=>a[1]-b[1]),k=o.findIndex(x=>x[0]===me);st='Din tid '+fmt(r[me]??myRes[id]?.ms)+(o.length>1?' · nr. '+(k+1)+' af '+o.length:'')+(t==='wait'?' · venter på '+(d.members.length-o.length):'')}
     const act=t==='turn'?`<button class="dx" data-x="${esc(id)}">${d.by!==me&&!ls.get('sd-'+id)?'Afvis':'Slet'}</button>`:`<button class="dx dh" data-h="${esc(id)}">Skjul</button>`;
+    if(selMode&&t!=='turn')return`<div class="drow"><button class="duel pickable${selIds.has(id)?' picked':''}" data-pick="${esc(id)}" aria-pressed="${selIds.has(id)}"><span class="who"><span class="box"></span>${esc(ppl)}</span><span class="tag">${VS[vOf(d)]} · ${DN[d.diff]}</span><span class="st">${esc(st)}</span></button></div>`;
     return`<div class="drow"><button class="duel${t==='turn'?' turn':''}" data-id="${esc(id)}" data-t="${t}"><span class="who">${esc(ppl)}</span><span class="tag">${VS[vOf(d)]} · ${DN[d.diff]}</span><span class="st">${esc(st)}</span></button>${act}</div>`};
-  const sec=(h,a,t,n=99)=>a.length?`<div class="row" style="justify-content:space-between;margin:22px 0 4px"><h3>${h}</h3>${t==='fin'&&a.length>1?'<button id="hideall" class="dx dh" style="min-height:36px">Skjul alle</button>':''}</div><div class="list">${a.slice(0,n).map(x=>row(x,t)).join('')}</div>`:'';
-  $('duels').innerHTML=(list.length?'':'<p class="muted" style="margin-top:22px">Ingen dueller endnu. Start en ovenfor.</p>')+sec('Din tur',turn,'turn')+sec('Venter på andre',wait,'wait')+sec('Afsluttet',fin,'fin',15);
+  const op=t=>t!=='fin'||finOpen||selMode;
+  const sec=(h,a,t,n=99)=>a.length?`<div class="row" style="justify-content:space-between;margin:22px 0 4px">${t==='fin'?`<button id="fintoggle" aria-expanded="${op(t)}" style="border:0;padding:0;background:none;font:600 18px/1.05 Archivo,Inter,sans-serif">${op(t)?'▾':'▸'} ${h} (${a.length})</button>`:`<h3>${h}</h3>`}${t!=='turn'&&selMode?`<button class="dx dh" data-pickall="${t}" style="min-height:36px">Vælg alle</button>`:t==='fin'&&a.length>1&&op(t)?'<button id="hideall" class="dx dh" style="min-height:36px">Skjul alle</button>':''}</div>${t==='fin'&&!op(t)?'':`<div class="list">${a.slice(0,n).map(x=>row(x,t)).join('')}</div>`}`:'';
+  $('duels').innerHTML=(wait.length+fin.length?`<div class="row" style="justify-content:flex-end;margin-top:14px"><button id="selmode" class="dx dh" style="min-height:36px">${selMode?'Færdig':'Vælg flere'}</button></div>`:'')+(list.length?'':'<p class="muted" style="margin-top:22px">Ingen dueller endnu. Start en ovenfor.</p>')+sec('Din tur',turn,'turn')+sec('Venter på andre',wait,'wait')+sec('Afsluttet',fin,'fin',selMode?999:15);
+  curWF={wait:wait.map(x=>x[0]),fin:fin.map(x=>x[0])};$('selbar').hidden=!selMode;$('selcount').textContent=selIds.size+' valgt';$('selhide').disabled=!selIds.size;
   list.forEach(([,d])=>d.members.forEach(loadNick))}
 $('pick').onclick=e=>{const f=e.target.closest('.chip')?.dataset.f;if(f){picked.has(f)?picked.delete(f):picked.add(f);render()}};
 $('startbtn').onclick=()=>newDuel(newDiff,[me,...picked],newVar);
+$('selcancel').onclick=()=>endSel();
+$('selhide').onclick=()=>{const ids=[...selIds];if(!ids.length)return;hideDuels(ids);toast(ids.length+(ids.length>1?' dueller er skjult':' duel er skjult'));endSel()};
+let finOpen=false;try{finOpen=localStorage.getItem('sd-finopen')==='1'}catch(e){}
+let selMode=false,selIds=new Set(),curWF={wait:[],fin:[]};
+const endSel=()=>{selMode=false;selIds.clear();render()};
 const hideDuels=ids=>saveMe(m=>({hidden:[...new Set([...(m?.hidden||[]),...ids])].slice(-500)}));
-$('duels').onclick=async e=>{if(e.target.id==='hideall'){const ids=Object.entries(duels).filter(([id,d])=>!isDaily(id)&&d.members.every(m=>(duelRes[id]||{})[m]!=null));
+$('duels').onclick=async e=>{if(e.target.closest('#fintoggle')){finOpen=!finOpen;try{localStorage.setItem('sd-finopen',finOpen?'1':'0')}catch(_){}render();return}
+  if(e.target.id==='selmode'){selMode?endSel():(selMode=true,render());return}
+  const pa=e.target.closest('[data-pickall]');if(pa){const ids=curWF[pa.dataset.pickall]||[];const all=ids.every(i=>selIds.has(i));ids.forEach(i=>all?selIds.delete(i):selIds.add(i));render();return}
+  const pk=e.target.closest('[data-pick]');if(pk){const i=pk.dataset.pick;selIds.has(i)?selIds.delete(i):selIds.add(i);render();return}
+  if(e.target.id==='hideall'){const ids=Object.entries(duels).filter(([id,d])=>!isDaily(id)&&d.members.every(m=>(duelRes[id]||{})[m]!=null));
     if(await ask('Skjul alle afsluttede?','De '+ids.length+' afsluttede dueller forsvinder fra listen. Tiderne tæller stadig med i statistik og rangliste.','Ja, skjul'))hideDuels(ids.map(x=>x[0]));return}
   const h=e.target.closest('[data-h]');if(h){hideDuels([h.dataset.h]);toast('Duellen er skjult');return}
   const x=e.target.closest('.dx');if(x){leave(x.dataset.x);return}const b=e.target.closest('.duel');if(b)b.dataset.t==='turn'?openPlay(b.dataset.id):openDuel(b.dataset.id)};
