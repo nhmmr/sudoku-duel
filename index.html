@@ -458,8 +458,8 @@ function drawHome(){vchips($('newvar'),newVar,k=>{newVar=k;try{localStorage.setI
     const act=t==='turn'?`<button class="dx" data-x="${esc(id)}">${d.by!==me&&!ls.get('sd-'+id)?'Afvis':'Slet'}</button>`:`<button class="dx dh" data-h="${esc(id)}">Skjul</button>`;
     if(selMode&&t!=='turn')return`<div class="drow"><button class="duel pickable${selIds.has(id)?' picked':''}" data-pick="${esc(id)}" aria-pressed="${selIds.has(id)}"><span class="who"><span class="box"></span>${esc(ppl)}</span><span class="tag">${VS[vOf(d)]} · ${DN[d.diff]}</span><span class="st">${esc(st)}</span></button></div>`;
     return`<div class="drow"><button class="duel${t==='turn'?' turn':''}" data-id="${esc(id)}" data-t="${t}"><span class="who">${esc(ppl)}</span><span class="tag">${VS[vOf(d)]} · ${DN[d.diff]}</span><span class="st">${esc(st)}</span></button>${act}</div>`};
-  const op=t=>t!=='fin'||finOpen||selMode;
-  const sec=(h,a,t,n=99)=>a.length?`<div class="row" style="justify-content:space-between;margin:22px 0 4px">${t==='fin'?`<button id="fintoggle" aria-expanded="${op(t)}" style="border:0;padding:0;background:none;font:600 18px/1.05 Archivo,Inter,sans-serif">${op(t)?'▾':'▸'} ${h} (${a.length})</button>`:`<h3>${h}</h3>`}${t!=='turn'&&selMode?`<button class="dx dh" data-pickall="${t}" style="min-height:36px">Vælg alle</button>`:t==='fin'&&a.length>1&&op(t)?'<button id="hideall" class="dx dh" style="min-height:36px">Skjul alle</button>':''}</div>${t==='fin'&&!op(t)?'':`<div class="list">${a.slice(0,n).map(x=>row(x,t)).join('')}</div>`}`:'';
+  const op=t=>t==='turn'||selMode||(t==='fin'?finOpen:waitOpen);
+  const sec=(h,a,t,n=99)=>a.length?`<div class="row" style="justify-content:space-between;margin:22px 0 4px">${t!=='turn'?`<button class="sectoggle" data-sec="${t}" aria-expanded="${op(t)}" style="border:0;padding:0;background:none;font:600 18px/1.05 Archivo,Inter,sans-serif">${op(t)?'▾':'▸'} ${h} (${a.length})</button>`:`<h3>${h}</h3>`}${t!=='turn'&&selMode?`<button class="dx dh" data-pickall="${t}" style="min-height:36px">Vælg alle</button>`:t==='fin'&&a.length>1&&op(t)?'<button id="hideall" class="dx dh" style="min-height:36px">Skjul alle</button>':''}</div>${!op(t)?'':`<div class="list">${a.slice(0,n).map(x=>row(x,t)).join('')}</div>`}`:'';
   $('duels').innerHTML=(wait.length+fin.length?`<div class="row" style="justify-content:flex-end;margin-top:14px"><button id="selmode" class="dx dh" style="min-height:36px">${selMode?'Færdig':'Vælg flere'}</button></div>`:'')+(list.length?'':'<p class="muted" style="margin-top:22px">Ingen dueller endnu. Start en ovenfor.</p>')+sec('Din tur',turn,'turn')+sec('Venter på andre',wait,'wait')+sec('Afsluttet',fin,'fin',selMode?999:15);
   curWF={wait:wait.map(x=>x[0]),fin:fin.map(x=>x[0])};$('selbar').hidden=!selMode;$('selcount').textContent=selIds.size+' valgt';$('selhide').disabled=!selIds.size;
   list.forEach(([,d])=>d.members.forEach(loadNick))}
@@ -467,11 +467,11 @@ $('pick').onclick=e=>{const f=e.target.closest('.chip')?.dataset.f;if(f){picked.
 $('startbtn').onclick=()=>newDuel(newDiff,[me,...picked],newVar);
 $('selcancel').onclick=()=>endSel();
 $('selhide').onclick=()=>{const ids=[...selIds];if(!ids.length)return;hideDuels(ids);toast(ids.length+(ids.length>1?' dueller er skjult':' duel er skjult'));endSel()};
-let finOpen=false;try{finOpen=localStorage.getItem('sd-finopen')==='1'}catch(e){}
+let finOpen=false,waitOpen=true;try{finOpen=localStorage.getItem('sd-finopen')==='1';waitOpen=localStorage.getItem('sd-waitopen')!=='0'}catch(e){}
 let selMode=false,selIds=new Set(),curWF={wait:[],fin:[]};
 const endSel=()=>{selMode=false;selIds.clear();render()};
 const hideDuels=ids=>saveMe(m=>({hidden:[...new Set([...(m?.hidden||[]),...ids])].slice(-500)}));
-$('duels').onclick=async e=>{if(e.target.closest('#fintoggle')){finOpen=!finOpen;try{localStorage.setItem('sd-finopen',finOpen?'1':'0')}catch(_){}render();return}
+$('duels').onclick=async e=>{const tg=e.target.closest('.sectoggle');if(tg){if(tg.dataset.sec==='fin'){finOpen=!finOpen;try{localStorage.setItem('sd-finopen',finOpen?'1':'0')}catch(_){}}else{waitOpen=!waitOpen;try{localStorage.setItem('sd-waitopen',waitOpen?'1':'0')}catch(_){}}render();return}
   if(e.target.id==='selmode'){selMode?endSel():(selMode=true,render());return}
   const pa=e.target.closest('[data-pickall]');if(pa){const ids=curWF[pa.dataset.pickall]||[];const all=ids.every(i=>selIds.has(i));ids.forEach(i=>all?selIds.delete(i):selIds.add(i));render();return}
   const pk=e.target.closest('[data-pick]');if(pk){const i=pk.dataset.pick;selIds.has(i)?selIds.delete(i):selIds.add(i);render();return}
